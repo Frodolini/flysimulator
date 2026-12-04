@@ -50,6 +50,7 @@ Avgang 100 · landing 50–300 (+100 for presis landing) · heile oppdraget 500 
 | `index.html` | Heile spelet |
 | `stord.txt` | Høgdedata for Stord-kartet (481 × 481 rutenett, Int16 i halvmeter, base64) |
 | `tools/lag_stord_terreng.py` | Lagar `stord.txt` på nytt frå Kartverket |
+| `AGENTS.md` | Instruksar for KI-agentar som arbeider i repoet (`CLAUDE.md` peikar hit) |
 
 ## Vidare planar
 
