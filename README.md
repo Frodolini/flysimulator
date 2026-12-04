@@ -5,6 +5,8 @@ Ein flysimulator i nettlesaren. Du flyg ein Gloster Gladiator, ta av, skyt, bomb
 - **Fornebu 1940** – oppdikta fjordlandskap rundt Fornebu, 9. april 1940.
 - **Sørstokken · Stord** – ekte terreng for Stord og øyane rundt, laga frå Kartverket sine høgdedata, med rullebane 15/33 og stadnamn.
 
+**Spel her:** https://frodolini.github.io/flysimulator/ (`#sorstokken` går rett til Stord)
+
 Prototype laga med Three.js. Alt er i éi HTML-fil, utan byggesteg.
 
 ## Køyr spelet

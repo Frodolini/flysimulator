@@ -8,6 +8,8 @@ Flysimulator i nettlesaren: ein Gloster Gladiator (biplan frå 1940) med avgang,
 
 Neste store steg er fleirspelar på LAN med Node.js og WebSocket (sjå «Vegen vidare»).
 
+**Repoet er hovudkopien.** Spelet ligg ope på https://frodolini.github.io/flysimulator/ via GitHub Pages frå `main`. Ein eldre kopi finst som artefakt på claude.ai, men han blir ikkje oppdatert lenger. Alle endringar skal gjerast her.
+
 ## Filer
 
 | Fil | Innhald |
