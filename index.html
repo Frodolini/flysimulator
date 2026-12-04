@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Fornebu 1940 Flysimulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: dramatisk, 1940-talsinstrument, men lett å lese
+   IDEA: cockpit-instrumentpanel over eit vinterkaldt landskap 9. april
+   PICTURE: 3D-scenen fyller alt; instrument som messingringar nede
+   COLOUR: grøn tittellinje (varemerke), mørk instrumentsvart, messing #c9a24a, varselraud
+   TYPE: Barlow Condensed for instrument, Barlow for tekst */
+:root{--green:#2e7d32;--green2:#1b5e20;--panel:rgba(18,20,18,.82);--brass:#c9a24a;--ink:#f3f1ea;--red:#e8251a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0d0f0d;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#bar{height:52px;background:linear-gradient(var(--green),var(--green2));display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:2px solid #0f3d12}
+#bar h1{font:700 22px/1 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar .tag{font:600 12px "Barlow Condensed";background:#fff3cd;color:#7a5600;border-radius:99px;padding:2px 9px;white-space:nowrap}
+#bar .sp{flex:1}
+#bar button{font:600 15px "Barlow Condensed";color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer;white-space:nowrap}
+#bar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#bar button.off{background:rgba(232,37,26,.55)}
+@media(max-width:620px){#bar .tag,#bCam span,#bEng span,#bNames{display:none}#bar h1{font-size:18px}#bar button{padding:0 9px}}
+#game{position:absolute;top:52px;left:0;right:0;bottom:0}
+#game canvas{display:block;width:100%;height:100%}
+</style>
+<div id="bar">
+  <h1 id="ttl">Fornebu 1940 · Flysimulator</h1><span class="tag">PROTOTYPE</span><span class="sp"></span>
+  <button id="bCam" title="Byt kamera (C)">Kamera<span>: Jakt</span></button>
+  <button id="bEng" title="Slå motoren av/på (E)">Motor<span>: på</span></button>
+  <button id="bNames" title="Stadnamn av/på (N)">Namn</button>
+  <button id="bSnd" title="Lyd av/på (M)">Lyd</button>
+  <button id="bRst" title="Start på nytt (R)">Ny start</button>
+</div>
+
+<style>
+#hud{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:10px;pointer-events:none;flex-wrap:wrap}
+.ins{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#2a2d29,#111);border:4px solid var(--brass);box-shadow:0 4px 14px rgba(0,0,0,.5),inset 0 0 0 2px #000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ins b{font:700 28px/1 "Barlow Condensed";font-variant-numeric:tabular-nums}
+.ins small{font:600 11px/1.2 "Barlow Condensed";color:#d9cfa8;text-transform:uppercase;letter-spacing:.5px}
+.ins i{font:500 11px "Barlow Condensed";color:#9a9580;font-style:normal}
+@media(max-width:620px){.ins{width:70px;height:70px;border-width:3px}.ins b{font-size:20px}.ins small{font-size:9px}.ins i{display:none}#hud{gap:5px;padding:6px;bottom:auto;top:0}}
+#warn{position:absolute;top:14px;left:50%;transform:translateX(-50%);font:700 22px "Barlow Condensed";color:#fff;background:var(--red);padding:4px 16px;border-radius:6px;letter-spacing:1px;display:none}
+#msg{position:absolute;top:22%;left:50%;transform:translateX(-50%);font:700 clamp(22px,4vw,34px)/1.1 "Barlow Condensed";text-shadow:0 2px 10px #000;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s;width:90%}
+#goal{position:absolute;top:12px;left:12px;max-width:min(340px,60vw);background:var(--panel);border-left:4px solid var(--brass);padding:8px 12px;border-radius:6px;font-size:14px;pointer-events:none}
+@media(max-width:620px){#goal{top:auto;bottom:150px;font-size:12px}#warn{top:84px}}
+#side{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+#goalNext{display:block;margin-top:5px;color:#e9d9a6;font-size:13px}
+#goalNext:empty{display:none}
+#tasks{list-style:none;margin:0;padding:6px 10px;background:var(--panel);border:2px solid var(--brass);border-radius:10px;min-width:118px;font:600 14px/1.5 "Barlow Condensed"}
+#tasks li{display:flex;align-items:center;gap:7px;color:#b8b29c;white-space:nowrap}
+#tasks li::before{content:"";flex:none;width:12px;height:12px;border-radius:50%;border:2px solid #8a846e}
+#tasks li.ok{color:#fff}
+#tasks li.ok::before{background:#5fbf4a;border-color:#5fbf4a;box-shadow:inset 0 0 0 2px #1f3a18}
+#tasks li.wait{opacity:.6}
+#tasks li.new{animation:tkFlash 1.2s ease-out}
+@keyframes tkFlash{0%{background:rgba(201,162,74,.6)}100%{background:transparent}}
+#score{min-width:118px;background:var(--panel);border:2px solid var(--brass);border-radius:10px;padding:6px 12px;text-align:right;pointer-events:none}
+#score small{display:block;font:600 11px "Barlow Condensed";color:#d9cfa8;text-transform:uppercase;letter-spacing:.5px}
+#score b{display:block;font:700 30px/1.05 "Barlow Condensed";font-variant-numeric:tabular-nums;color:#fff}
+#score span{font:500 12px "Barlow Condensed";color:#9a9580}
+#score.bump b{color:var(--brass)}
+#pts{display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none}
+.pt{font:700 20px "Barlow Condensed";padding:2px 10px;border-radius:6px;background:rgba(18,20,18,.7);color:#ffe08a;text-shadow:0 1px 4px #000;animation:ptUp 2.4s ease-out forwards;white-space:nowrap}
+.pt.neg{color:#ff8a7a}
+@keyframes ptUp{0%{opacity:0;transform:translateY(10px)}10%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
+@media(max-width:620px){#side{top:96px;right:8px;gap:6px}#score{min-width:92px;padding:4px 9px}#score b{font-size:22px}#tasks{font-size:12px;padding:4px 8px;min-width:92px}#tasks li::before{width:9px;height:9px}.pt{font-size:16px}#goalNext{font-size:11px}}
+.coarse #side{top:96px;right:8px}
+#labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.lbl{position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;font:600 14px/1.1 "Barlow Condensed",sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.6);white-space:nowrap;will-change:transform}
+.lbl::after{content:"";width:1px;height:12px;background:rgba(255,255,255,.75);margin-top:2px;box-shadow:0 0 2px #000}
+.lbl.by{font-size:17px;font-weight:700}
+.lbl.stad{font-size:13px;color:#eee}
+.lbl.fjell{color:#f1d58a}.lbl.fjell::before{content:"▲";font-size:10px;margin-bottom:1px}
+.lbl.øy{font-size:16px;font-style:italic;color:#f6edd2;letter-spacing:.6px}.lbl.øy::after{display:none}
+.lbl.sjø{font-style:italic;color:#bfe4f7;font-weight:500;letter-spacing:.6px}.lbl.sjø::after{display:none}
+#tmark{position:absolute;left:0;top:0;transform:translate(-50%,-14px);display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font:600 12px "Barlow Condensed";color:#ffe08a;text-shadow:0 1px 3px #000;white-space:nowrap}
+#tmark::before{content:"";width:18px;height:18px;border:2px solid var(--brass);transform:rotate(45deg)}
+</style>
+<div id="game">
+  <div id="goal"><b>Oppdrag:</b> <span id="goalTxt">Ta av frå Fornebu, treff bombeblinken, skyt ned ein ballong og slepemålet – og land trygt på rullebana til slutt.</span><span id="goalNext"></span></div>
+  <div id="side">
+    <div id="score"><small>Poeng</small><b id="scVal">0</b><span id="scBest">Rekord 0</span></div>
+    <ul id="tasks" aria-label="Delar av oppdraget"></ul>
+    <div id="pts" aria-live="polite"></div>
+  </div>
+  <div id="warn">STEILING</div>
+  <div id="msg"></div>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="tmark" aria-hidden="true"></div>
+  <div id="hud">
+    <div class="ins"><small>Fart</small><b id="hSpd">0</b><i>km/t</i></div>
+    <div class="ins"><small>Høgd</small><b id="hAlt">0</b><i>m o. bakken</i></div>
+    <div class="ins"><small>Stig</small><b id="hVs">0</b><i>m/s</i></div>
+    <div class="ins"><small>Gass</small><b id="hThr">0</b><i>%</i></div>
+    <div class="ins"><small>Kurs</small><b id="hHdg">360</b><i>grader</i></div>
+  </div>
+</div>
+
+<style>
+.ovl{position:absolute;inset:52px 0 0 0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,8,.55);padding:16px;z-index:5}
+.card{background:#f5f2e8;color:#1d1d1b;border-radius:12px;max-width:560px;width:100%;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.5);max-height:100%;overflow:auto}
+.card h2{font:700 32px/1.05 "Barlow Condensed";margin:0 0 6px;color:var(--green2)}
+.card p{margin:6px 0 12px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin:10px 0 16px}
+kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;border-bottom-width:3px;border-radius:5px;padding:1px 7px;white-space:nowrap}
+.go{font:700 20px "Barlow Condensed";background:var(--green);color:#fff;border:0;border-radius:10px;min-height:48px;width:100%;cursor:pointer}
+.go:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.small{font-size:12px;color:#6b675c}
+.maps{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 8px}
+.maps button{font:700 17px "Barlow Condensed";min-height:44px;border-radius:9px;border:2px solid #c9c2ab;background:#fff;color:#3a382f;cursor:pointer}
+.maps button.on{border-color:var(--green);background:#e6f1e2;color:var(--green2)}
+.maps button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+</style>
+<div class="ovl" id="menu">
+  <div class="card">
+    <h2 id="mH2">9. april 1940 – Fornebu</h2>
+    <div class="maps" role="group" aria-label="Vel flyplass"><button data-map="fornebu">Fornebu 1940</button><button data-map="stord">Sørstokken · Stord</button></div>
+    <p id="mIntro">Du sit i ein Gloster Gladiator ved Fornebu, ved enden av rullebane 36. Oppdraget: ta av, treff bombeblinken vest for rullebana, skyt ned ein øvingsballong og slepemålet bak det gule slepeflyet – og land trygt på banen til slutt. Lista oppe til høgre viser kva du har klart.</p>
+    <div class="keys">
+      <span><kbd>W</kbd> <kbd>S</kbd></span><span>Meir / mindre gass</span>
+      <span><kbd>↓</kbd> <kbd>↑</kbd></span><span>Nase opp / ned (som ein stikke: trekk mot deg)</span>
+      <span><kbd>←</kbd> <kbd>→</kbd></span><span>Rull venstre / høgre (styrer òg på bakken)</span>
+      <span><kbd>A</kbd> <kbd>D</kbd></span><span>Sideror</span>
+      <span><kbd>B</kbd></span><span>Bremse (hald inne)</span>
+      <span><kbd>Mellomrom</kbd></span><span>Skyt med dei fire maskingeværa (hald inne)</span>
+      <span><kbd>V</kbd></span><span>Slepp øvingsbombe (6 om bord, blir fylte opp når du står i ro på bakken)</span>
+      <span><kbd>E</kbd></span><span>Slå motoren av / på</span>
+      <span><kbd>N</kbd></span><span>Stadnamn av / på (berre på Sørstokken-kartet)</span>
+      <span><kbd>C</kbd> <kbd>M</kbd> <kbd>R</kbd> <kbd>P</kbd></span><span>Kamera · lyd · ny start · pause</span>
+    </div>
+    <p class="small">Tips: full gass, vent til om lag 140 km/t, trekk lett i stikka. Ved landing: under 150 km/t inn mot banen, liten søkk, og kom ned mjukt. Spelkontroll og berøringsskjerm fungerer òg.</p>
+    <p class="small" id="mTgt">Bombeblinken ligg vest for rullebana, på nordre halvdel. Kom lågt og rett inn, og slepp litt før blinken, for bomba held fram framover.</p>
+    <p class="small"><b>Poeng:</b> avgang 100 · landing 50–300 (+100 for presis landing i første 400 m av banen) · heile oppdraget 500 · bombe 40–250 · ballong 50 · slepemål 150. Krasj gir −200, og treff på slepeflyet gir −100. Ballongane heng rundt flyplassen; slepeflyet sirklar over han.</p>
+    <button class="go" id="bGo">Start motoren</button>
+  </div>
+</div>
+<div class="ovl" id="crash" style="display:none">
+  <div class="card">
+    <h2 id="crTitle">Krasj!</h2>
+    <p id="crTxt"></p>
+    <p id="crSum" class="small"></p>
+    <button class="go" id="bAgain">Prøv igjen (R)</button>
+    <p style="text-align:center;margin:10px 0 0"><button id="bZero" style="background:none;border:0;color:#6b675c;text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;min-height:36px">Nullstill poeng for økta</button></p>
+  </div>
+</div>
+
+<style>
+#touch{display:none}
+.coarse #touch{display:block}
+#thr{position:absolute;left:14px;bottom:20px;width:64px;height:200px;border-radius:14px;background:var(--panel);border:2px solid var(--brass);touch-action:none}
+#thrK{position:absolute;left:6px;right:6px;height:34px;border-radius:8px;background:var(--brass);bottom:0}
+#stk{position:absolute;right:16px;bottom:20px;width:170px;height:170px;border-radius:50%;background:var(--panel);border:2px solid var(--brass);touch-action:none}
+#stkK{position:absolute;width:62px;height:62px;border-radius:50%;background:#e8e2cc;left:54px;top:54px;box-shadow:0 3px 8px #000}
+#brk{position:absolute;left:92px;bottom:20px;width:72px;height:52px;border-radius:10px;background:var(--panel);border:2px solid var(--brass);color:#fff;font:700 16px "Barlow Condensed"}
+#brk.on{background:var(--red)}
+#fire{position:absolute;right:16px;bottom:204px;width:96px;height:56px;border-radius:10px;background:var(--panel);border:2px solid var(--brass);color:#fff;font:700 17px "Barlow Condensed";touch-action:none}
+#fire.on{background:var(--red)}
+#bomb{position:absolute;right:120px;bottom:204px;width:76px;height:56px;border-radius:10px;background:var(--panel);border:2px solid var(--brass);color:#fff;font:700 17px "Barlow Condensed";touch-action:none}
+#bomb:active{background:var(--red)}
+.coarse #hud{top:0;bottom:auto}
+.coarse #goal{top:auto;bottom:272px}
+@media(max-width:620px){#goalTxt{display:none}#goalNext{margin-top:2px}}
+</style>
+<div id="touch">
+  <div id="thr"><div id="thrK"></div></div>
+  <button id="brk">BREMS</button>
+  <button id="fire">SKYT</button>
+  <button id="bomb">BOMBE</button>
+  <div id="stk"><div id="stkK"></div></div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+{
+const $ = id => document.getElementById(id);
+const coarse = matchMedia('(pointer:coarse)').matches;
+if (coarse) document.documentElement.classList.add('coarse');
+
+/* ---------- Konstantar ---------- */
+/* ---------- Kart: Fornebu (oppdikta landskap) eller Sørstokken (Kartverket DTM) ---------- */
+const MAPS = {
+  fornebu: { id: 'fornebu', name: 'Fornebu', title: 'Fornebu 1940', fieldH: 12, rwyLen: 1600, rwyW: 40, hdgOff: 0, rwy: '36',
+    tgt: [-170, -350], tgtTxt: 'vest for rullebana, på nordre halvdel', sea: 'Oslofjorden er kald i april …', towns: [], labels: [],
+    h2: '9. april 1940 – Fornebu', intro: 'Du sit i ein Gloster Gladiator ved Fornebu, ved enden av rullebane 36.' },
+  stord: { id: 'stord', name: 'Sørstokken', title: 'Sørstokken · Stord', fieldH: 47, rwyLen: 1200, rwyW: 30, hdgOff: 324.8, rwy: '33',
+    tgt: [260, -430], tgtTxt: 'nordaust for rullebana, nær den nordvestre enden', sea: 'Stokksundet er kaldt …', 
+    size: 32000, seg: 480, fog: 15000,
+    towns: [{ n: 'Leirvik', x: 6530, z: 6297, r: 650, k: 170 }, { n: 'Sagvåg', x: 1507, z: 2528, r: 380, k: 60 }, { n: 'Fitjar', x: 7024, z: -12295, r: 350, k: 50 },
+      { n: 'Svortland', x: -7693, z: -5570, r: 350, k: 50 }, { n: 'Rubbestadneset', x: -1819, z: -4525, r: 250, k: 35 }],
+    labels: [ // stadnamn og koordinatar frå Kartverket sitt stadnamnregister
+      { n: 'Leirvik', t: 'by', x: 6530, z: 6297 },
+      { n: 'Sagvåg', t: 'by', x: 1507, z: 2528 },
+      { n: 'Fitjar', t: 'by', x: 7024, z: -12295 },
+      { n: 'Svortland', t: 'by', x: -7693, z: -5570 },
+      { n: 'Litlabø', t: 'stad', x: 3553, z: 2876 },
+      { n: 'Digernes', t: 'stad', x: 228, z: 5744 },
+      { n: 'Eldøyane', t: 'stad', x: 4433, z: 8085 },
+      { n: 'Rubbestadneset', t: 'stad', x: -1819, z: -4525 },
+      { n: 'Sørstokken', t: 'stad', x: 362, z: 412 },
+      { n: 'Kattnakken', t: 'fjell', x: 12224, z: -2556 },
+      { n: 'Mehammarsåta', t: 'fjell', x: 12474, z: -5629 },
+      { n: 'Siggjo', t: 'fjell', x: -4907, z: 2555 },
+      { n: 'Stord', t: 'øy', x: 13499, z: -8544 },
+      { n: 'Huglo', t: 'øy', x: 15022, z: 2520 },
+      { n: 'Føyno', t: 'øy', x: -237, z: 7117 },
+      { n: 'Moster', t: 'øy', x: -5581, z: 8394 },
+      { n: 'Stokksund', t: 'sjø', x: 86, z: -2097 },
+      { n: 'Langenuen', t: 'sjø', x: 11832, z: 3257 },
+      { n: 'Bømlafjorden', t: 'sjø', x: -12230, z: 13479 },
+      { n: 'Fitjarvika', t: 'sjø', x: 8315, z: -14850 }],
+    h2: 'Sørstokken – Stord lufthamn', intro: 'Du sit i ein Gloster Gladiator ved enden av rullebane 33 på Sørstokken. Landskapet er Stord og øyane rundt, laga frå Kartverket sine høgdedata.' } };
+let mapId = 'fornebu';
+try { mapId = localStorage.getItem('fornebu1940_map') || 'fornebu'; } catch (e) { }
+if (location.hash === '#sorstokken') mapId = 'stord'; else if (location.hash === '#fornebu') mapId = 'fornebu';
+if (!MAPS[mapId]) mapId = 'fornebu';
+const MAP = MAPS[mapId];
+let SDATA = null;
+if (MAP.id === 'stord') {
+  try {
+    const r = await fetch('stord.txt'); if (!r.ok) throw new Error(r.status);
+    const bin = atob((await r.text()).trim()), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    SDATA = new Int16Array(u8.buffer);
+  }
+  catch (e) { console.error('Fann ikkje høgdedata for Stord', e); }
+}
+document.title = MAP.title + ' Flysimulator';
+$('ttl').textContent = MAP.title + ' · Flysimulator';
+$('mH2').textContent = MAP.h2;
+$('mIntro').textContent = MAP.intro + ' Oppdraget: ta av, treff bombeblinken ' + MAP.tgtTxt + ', skyt ned ein øvingsballong og slepemålet bak det gule slepeflyet – og land trygt på banen til slutt. Lista oppe til høgre viser kva du har klart.';
+$('mTgt').textContent = 'Bombeblinken ligg ' + MAP.tgtTxt + '. Kom lågt og rett inn, og slepp litt før blinken, for bomba held fram framover.';
+$('goalTxt').textContent = 'Ta av frå ' + MAP.name + ', treff bombeblinken, skyt ned ein ballong og slepemålet – og land trygt på rullebana til slutt.';
+for (const b of document.querySelectorAll('.maps button')) {
+  b.classList.toggle('on', b.dataset.map === MAP.id);
+  b.addEventListener('click', () => {
+    if (b.dataset.map === MAP.id) return;
+    try { localStorage.setItem('fornebu1940_map', b.dataset.map); } catch (e) { }
+    location.hash = b.dataset.map === 'stord' ? 'sorstokken' : 'fornebu';
+    location.reload();
+  });
+}
+
+const G = 9.81, MASS = 2450, WING = 30, CD0 = 0.022, K_IND = 0.07;
+const P_MAX = 500000, T_STATIC = 7200, A_STALL = 0.27;
+const FIELD_H = MAP.fieldH, RWY_LEN = MAP.rwyLen, RWY_W = MAP.rwyW;
+const WHEEL = new THREE.Vector3(0, -1.63, -2.2);   // hovudhjul (lokal)
+const TAIL_DOWN = 0.155;                         // ~9° nase opp med halehjulet nede
+
+/* ---------- Terreng ---------- */
+function hash(i, j) {
+  let n = (Math.imul(i, 374761393) + Math.imul(j, 668265263)) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16;
+  return (n >>> 0) / 4294967295;
+}
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, oct = 5) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < oct; i++) { s += a * vnoise(x * f, y * f); n += a; a *= .5; f *= 2.03; } return s / n; }
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function stordH(x, z) {
+  const gx = Math.min(SEG - 1e-6, Math.max(0, (x + SIZE / 2) / CELL)), gz = Math.min(SEG - 1e-6, Math.max(0, (z + SIZE / 2) / CELL));
+  const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, D = SDATA;
+  const a = D[ix + N1 * iz], b = D[ix + 1 + N1 * iz], c = D[ix + N1 * (iz + 1)], d = D[ix + 1 + N1 * (iz + 1)];
+  let h = ((a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz) / 2;
+  let f = 1 - sstep(0, 140, Math.hypot(Math.max(0, Math.abs(x) - (RWY_W / 2 + 30)), Math.max(0, Math.abs(z) - (RWY_LEN / 2 + 80))));   // bane
+  f = Math.max(f, 1 - sstep(0, 80, Math.hypot(Math.max(0, Math.abs(x - 110) - 60), Math.max(0, Math.abs(z + 150) - 110))));            // forplass
+  f = Math.max(f, 1 - sstep(45, 110, Math.hypot(x - MAP.tgt[0], z - MAP.tgt[1])));                                                   // blink
+  return h * (1 - f) + FIELD_H * f;
+}
+function heightFn(x, z) {
+  if (SDATA) return stordH(x, z);
+  let h = (fbm(x / 2600 + 3.3, z / 2600 - 1.7) - .42) * 950 + 110;
+  const coast = -1300 + (fbm(z / 3200 + 7, 3.1, 3) - .5) * 1800;          // fjorden i vest
+  const land = sstep(coast - 500, coast + 900, x);
+  h = h * land - 45 * (1 - land);
+  const far = sstep(3500, 10000, Math.hypot(x, z));                       // fjell langt unna
+  h += far * fbm(x / 1800 - 9, z / 1800 + 4, 4) * 1300;
+  const ax = Math.abs(x), az = Math.abs(z);                                 // fri inn- og utflyging i baneretninga
+  if (az > 1000 && ax < 900) {
+    const wgt = (1 - sstep(350, 900, ax)) * (1 - sstep(4500, 6500, az)), cap = FIELD_H + (az - 1150) * .04;
+    h += (Math.min(h, cap) - h) * wgt;
+  }
+  const dx = Math.max(0, Math.abs(x) - 220), dz = Math.max(0, Math.abs(z) - 1150);
+  const f = 1 - sstep(0, 520, Math.hypot(dx, dz));                        // flyplassen
+  return h * (1 - f) + FIELD_H * f;
+}
+const SIZE = MAP.size || 24000, SEG = MAP.seg || 360, CELL = SIZE / SEG, N1 = SEG + 1;
+const hGrid = new Float32Array(N1 * N1);
+const terrGeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); terrGeo.rotateX(-Math.PI / 2);
+{
+  const p = terrGeo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), h = heightFn(x, z); p.setY(i, h); hGrid[i] = h;
+    const n = vnoise(x / 90, z / 90) * .12 - .06, inField = SDATA ? Math.abs(x) < RWY_W / 2 + 45 && Math.abs(z) < RWY_LEN / 2 + 90 : Math.abs(x) < 260 && Math.abs(z) < 1200;
+    if (h < 1.5) c.set('#b8a982');
+    else if (inField) c.set('#7f9a52');
+    else if (h < 230) c.set('#5e7a3c');
+    else if (h < 420) c.set('#46603a');
+    else if (h < 560 + n * 600) c.set('#7c776e');
+    else c.set('#eef1f3');
+    c.offsetHSL(0, 0, n); col.set([c.r, c.g, c.b], i * 3);
+  }
+  terrGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  terrGeo.computeVertexNormals();
+}
+function groundAt(x, z) {               // same trekantar som PlaneGeometry
+  const gx = (x + SIZE / 2) / CELL, gz = (z + SIZE / 2) / CELL;
+  const ix = Math.max(0, Math.min(SEG - 1, Math.floor(gx))), iz = Math.max(0, Math.min(SEG - 1, Math.floor(gz)));
+  const fx = gx - ix, fz = gz - iz;
+  const ha = hGrid[ix + N1 * iz], hb = hGrid[ix + N1 * (iz + 1)], hc = hGrid[ix + 1 + N1 * (iz + 1)], hd = hGrid[ix + 1 + N1 * iz];
+  return fx + fz <= 1 ? ha + (hd - ha) * fx + (hb - ha) * fz : hc + (hb - hc) * (1 - fx) + (hd - hc) * (1 - fz);
+}
+
+/* ---------- Scene ---------- */
+const host = $('game');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+host.prepend(renderer.domElement);
+const SKY = new THREE.Color('#b7c7d3');
+const scene = new THREE.Scene(); scene.background = SKY; scene.fog = new THREE.Fog(SKY, 900, MAP.fog || 11000);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 30000);
+scene.add(new THREE.HemisphereLight('#dfe9f2', '#4d5a3a', 1.1));
+const sun = new THREE.DirectionalLight('#fff4e0', 1.6); sun.position.set(-4000, 3000, 2000); scene.add(sun);
+
+scene.add(new THREE.Mesh(terrGeo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+const water = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000), new THREE.MeshLambertMaterial({ color: '#3e6478' }));
+water.rotation.x = -Math.PI / 2; scene.add(water);
+
+// Rullebane med merking
+const rw = new THREE.Group(); scene.add(rw);
+const flat = (w, l, color, x, z, y = FIELD_H + .05) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshLambertMaterial({ color })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); rw.add(m); return m; };
+flat(RWY_W, RWY_LEN, '#5b5d5c', 0, 0);
+for (let z = -RWY_LEN / 2 + 80; z < RWY_LEN / 2 - 80; z += 60) flat(1.2, 28, '#e9e9e2', 0, z, FIELD_H + .08);
+for (const s of [-1, 1]) for (let x = -15; x <= 15; x += 5) flat(2.4, 30, '#e9e9e2', x, s * (RWY_LEN / 2 - 25), FIELD_H + .08);
+// Hangarar og vindpose
+const hm = new THREE.MeshLambertMaterial({ color: '#8a8478' }), rm = new THREE.MeshLambertMaterial({ color: '#5a4a3a' });
+for (let i = 0; i < 3; i++) {
+  const hg = new THREE.Mesh(new THREE.BoxGeometry(34, 11, 30), hm); hg.position.set(110, FIELD_H + 5.5, -200 + i * 50); scene.add(hg);
+  const rf = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, 30, 12, 1, false, 0, Math.PI), rm);
+  rf.rotation.set(Math.PI / 2, 0, Math.PI / 2); rf.position.set(110, FIELD_H + 11, -200 + i * 50); rf.scale.set(1, 1, .35); scene.add(rf);
+}
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, 8), hm); pole.position.set(-40, FIELD_H + 4, 600); scene.add(pole);
+const sock = new THREE.Mesh(new THREE.ConeGeometry(.7, 4, 8, 1, true), new THREE.MeshLambertMaterial({ color: '#ff7a1a', side: THREE.DoubleSide }));
+sock.rotation.z = Math.PI / 2; sock.position.set(-38, FIELD_H + 7.6, 600); scene.add(sock);
+
+// Skog
+{
+  const N = 3200, tree = new THREE.InstancedMesh(new THREE.ConeGeometry(3.5, 13, 6), new THREE.MeshLambertMaterial({ color: '#2f4a2a' }), N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(); let k = 0, tries = 0;
+  while (k < N && tries++ < 60000) {
+    const x = (hash(tries, 11) - .5) * 9000, z = (hash(tries, 29) - .5) * 9000, h = heightFn(x, z);
+    if (h < 6 || h > 430 || (Math.abs(x) < 320 && Math.abs(z) < 1300) || vnoise(x / 400, z / 400) < .45) continue;
+    const sc = .7 + hash(tries, 5) * .8; s.set(sc, sc * (.8 + hash(tries, 7) * .6), sc);
+    p.set(x, groundAt(x, z) + 6 * s.y, z); m.compose(p, q, s); tree.setMatrixAt(k++, m);
+  }
+  tree.count = k; scene.add(tree);
+}
+// Tettstader (Leirvik, Sagvåg)
+for (const t of MAP.towns) {
+  const N = t.k, walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#ffffff' }), N);
+  const roofs = new THREE.InstancedMesh(new THREE.ConeGeometry(.75, 1, 4), new THREE.MeshLambertMaterial({ color: '#7a3b2e' }), N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(); let k = 0;
+  for (let i = 0; i < N * 6 && k < N; i++) {
+    const a = hash(i, 71 + t.x | 0) * Math.PI * 2, r = Math.sqrt(hash(i, 13)) * t.r, x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r, g = groundAt(x, z);
+    if (g < 1.5 || Math.abs(groundAt(x + 8, z) - groundAt(x - 8, z)) > 4) continue;
+    const w = 8 + hash(i, 3) * 10, d = 7 + hash(i, 5) * 8, h = 5 + hash(i, 7) * (r < t.r * .3 ? 12 : 5);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash(i, 9) * Math.PI);
+    sc.set(w, h, d); p.set(x, g + h / 2 - .5, z); m.compose(p, q, sc); walls.setMatrixAt(k, m);
+    c.set(['#f2efe6', '#e8e0cc', '#c9b48a', '#a8432f', '#f5f5f0'][i % 5]); walls.setColorAt(k, c);
+    sc.set(w * 1.35, 3, d * 1.35); p.set(x, g + h + 1, z); q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4)); m.compose(p, q, sc); roofs.setMatrixAt(k, m);
+    k++;
+  }
+  walls.count = roofs.count = k; scene.add(walls, roofs);
+}
+// Skyer
+{
+  const cm = new THREE.MeshLambertMaterial({ color: '#f4f6f8', flatShading: true, transparent: true, opacity: .92 }), g = new THREE.IcosahedronGeometry(1, 1);
+  for (let i = 0; i < 45; i++) {
+    const cl = new THREE.Group(), cx = (hash(i, 91) - .5) * 20000, cz = (hash(i, 37) - .5) * 20000;
+    for (let j = 0; j < 6; j++) { const b = new THREE.Mesh(g, cm), r = 90 + hash(i * 7, j) * 120; b.scale.set(r * 1.6, r * .7, r); b.position.set((hash(j, i) - .5) * 400, hash(i, j * 3) * 60, (hash(j * 5, i) - .5) * 250); cl.add(b); }
+    cl.position.set(cx, 1300 + hash(i, 3) * 500, cz); scene.add(cl);
+  }
+}
+
+/* ---------- Flyet: Gloster Gladiator (enkel modell) ---------- */
+function makePlane() {
+  const g = new THREE.Group(), silver = new THREE.MeshStandardMaterial({ color: '#b9bec2', metalness: .5, roughness: .45 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#2b2d2e', roughness: .7 });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  const fus = new THREE.CylinderGeometry(.25, .55, 7, 12); fus.rotateX(Math.PI / 2); add(fus, silver, 0, 0, .5);
+  const cowl = new THREE.CylinderGeometry(.66, .66, .9, 14); cowl.rotateX(Math.PI / 2); add(cowl, dark, 0, 0, -3.4);
+  add(new THREE.BoxGeometry(9.8, .12, 1.6), silver, 0, 1.15, -1.7);
+  add(new THREE.BoxGeometry(9.0, .12, 1.45), silver, 0, -.5, -1.4);
+  for (const x of [-3.2, -1, 1, 3.2]) add(new THREE.BoxGeometry(.07, 1.6, .1), dark, x, .32, -1.55);
+  add(new THREE.BoxGeometry(3.4, .08, 1), silver, 0, .15, 3.6);
+  add(new THREE.BoxGeometry(.08, 1.25, 1.05), silver, 0, .75, 3.75);
+  add(new THREE.BoxGeometry(.6, .35, .9), dark, 0, .5, -.3);
+  const wh = new THREE.CylinderGeometry(.38, .38, .2, 14); wh.rotateZ(Math.PI / 2);
+  for (const x of [-.95, .95]) { add(wh, dark, x, -1.25, -2.2); add(new THREE.BoxGeometry(.08, 1, .1), dark, x * .7, -.85, -2.2); }
+  const tw = new THREE.CylinderGeometry(.15, .15, .1, 10); tw.rotateZ(Math.PI / 2); add(tw, dark, 0, -.6, 3.5);
+  for (const x of [-3.8, 3.8]) for (const [r, c] of [[.62, '#ba0c2f'], [.42, '#ffffff'], [.22, '#00205b']]) {   // norsk kokarde
+    const d = add(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ color: c }), x, 1.215 + (.62 - r) * .02, -1.7); d.rotation.x = -Math.PI / 2;
+  }
+  const prop = new THREE.Group(); prop.position.set(0, 0, -3.9); g.add(prop);
+  for (const a of [0, Math.PI]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.16, 1.45, .05), dark); b.position.y = Math.cos(a) * .72; prop.add(b); }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.45, 32), new THREE.MeshBasicMaterial({ color: '#222', transparent: true, opacity: 0, depthWrite: false }));
+  disc.position.z = -3.92; g.add(disc);
+  g.userData = { prop, disc };
+  return g;
+}
+const plane = makePlane(); scene.add(plane);
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(4.5, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .28, depthWrite: false }));
+shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
+
+/* ---------- Våpen: fire Browning-maskingevær ---------- */
+const GUNS = [new THREE.Vector3(-.35, .35, -3), new THREE.Vector3(2.6, -.62, -1.9), new THREE.Vector3(.35, .35, -3), new THREE.Vector3(-2.6, -.62, -1.9)];
+const bulletGeo = new THREE.BoxGeometry(.14, .14, 7), bulletMat = new THREE.MeshBasicMaterial({ color: '#ffd36a' });
+const bullets = [], puffs = [], FWD = new THREE.Vector3(0, 0, 1), tmpB = new THREE.Vector3();
+for (let i = 0; i < 120; i++) { const m = new THREE.Mesh(bulletGeo, bulletMat); m.visible = false; scene.add(m); bullets.push({ m, v: new THREE.Vector3(), life: 0 }); }
+const puffGeo = new THREE.SphereGeometry(1, 8, 6);
+for (let i = 0; i < 30; i++) { const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.visible = false; scene.add(m); puffs.push({ m, life: 0 }); }
+let fireT = 0, gunI = 0, bI = 0, pI = 0;
+function clearGuns() { for (const b of bullets) { b.life = 0; b.m.visible = false; } for (const p of puffs) { p.life = 0; p.m.visible = false; } }
+function puff(p, color, size = 1) { const o = puffs[pI++ % puffs.length]; o.size = size; o.life = .9; o.m.position.copy(p); o.m.material.color.set(color); o.m.visible = true; }
+function updateGuns(dt, Zdir) {
+  fireT -= dt;
+  if (inp.fire && fireT <= 0) {
+    fireT = 1 / 18;
+    const b = bullets[bI++ % bullets.length], g = GUNS[gunI++ % GUNS.length];
+    b.m.position.copy(g).applyQuaternion(S.quat).add(S.pos).addScaledVector(Zdir, 4);
+    b.v.copy(S.vel).addScaledVector(Zdir, 745); b.life = 2.2; b.m.visible = true;
+    gunSound();
+  }
+  for (const b of bullets) {
+    if (b.life <= 0) continue;
+    b.life -= dt; b.v.y -= G * dt; b.m.position.addScaledVector(b.v, dt);
+    b.m.quaternion.setFromUnitVectors(FWD, tmpB.copy(b.v).normalize());
+    const p = b.m.position, gh = groundAt(p.x, p.z);
+    if (p.y < Math.max(gh, 0)) { p.y = Math.max(gh, 0); puff(p, gh < 0 ? '#e8eef2' : '#8a7356'); b.life = 0; }
+    if (b.life <= 0) b.m.visible = false;
+  }
+  for (const o of puffs) {
+    if (o.life <= 0) continue;
+    o.life -= dt; const t = 1 - o.life / .9;
+    o.m.scale.setScalar((1.5 + t * 6) * (o.size || 1)); o.m.position.y += dt * 2; o.m.material.opacity = .7 * (1 - t);
+    if (o.life <= 0) o.m.visible = false;
+  }
+}
+
+/* ---------- Øvingsbomber og blink ---------- */
+const TGT = new THREE.Vector3(MAP.tgt[0], FIELD_H, MAP.tgt[1]), BOMBS = 6;
+{
+  const rings = [[0, 3.5, '#f2efe6'], [3.5, 10, '#c8321e'], [10, 18, '#f2efe6'], [18, 26, '#c8321e'], [26, 34, '#f2efe6']];
+  for (const [r0, r1, c] of rings) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48), new THREE.MeshLambertMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(TGT.x, FIELD_H + .12, TGT.z); scene.add(m);
+  }
+}
+const bombGeo = new THREE.CylinderGeometry(.16, .16, 1.1, 8); bombGeo.rotateX(Math.PI / 2);
+const bombMat = new THREE.MeshStandardMaterial({ color: '#4a4d45', roughness: .6 });
+const bombs = [], marks = [];
+for (let i = 0; i < BOMBS; i++) { const m = new THREE.Mesh(bombGeo, bombMat); m.visible = false; scene.add(m); bombs.push({ m, v: new THREE.Vector3(), live: false }); }
+{
+  const mg = new THREE.CircleGeometry(2.6, 16), mm = new THREE.MeshBasicMaterial({ color: '#3a3328', transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(mg, mm); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); marks.push(m); }
+}
+let bombsLeft = BOMBS, markI = 0, bombCd = 0;
+function clearBombs() { for (const b of bombs) { b.live = false; b.m.visible = false; } for (const m of marks) m.visible = false; bombsLeft = BOMBS; bombCd = 0; }
+function dropBomb() {
+  if (state !== 'fly' || paused) return;
+  if (S.onGround) return showMsg('Bomber kan berre sleppast i lufta.', 1500);
+  if (bombsLeft <= 0) return showMsg('Ingen bomber att – land og stå i ro for å laste på nytt.', 2200);
+  if (bombCd > 0) return;
+  const b = bombs.find(o => !o.live); if (!b) return;
+  bombCd = .35; bombsLeft--;
+  b.live = true; b.m.visible = true;
+  b.m.position.set(0, -.9, -1.6).applyQuaternion(S.quat).add(S.pos);
+  b.v.copy(S.vel);
+}
+function updateBombs(dt) {
+  bombCd -= dt;
+  if (S.onGround && S.vel.length() < 1 && bombsLeft < BOMBS && !bombs.some(o => o.live)) { bombsLeft = BOMBS; showMsg(`Lasta på ${BOMBS} øvingsbomber`, 1800); }
+  for (const b of bombs) {
+    if (!b.live) continue;
+    b.v.y -= G * dt; b.v.multiplyScalar(1 - .015 * dt); b.m.position.addScaledVector(b.v, dt);
+    b.m.quaternion.setFromUnitVectors(FWD, tmpB.copy(b.v).normalize());
+    const p = b.m.position, gh = groundAt(p.x, p.z);
+    if (p.y > Math.max(gh, 0)) continue;
+    b.live = false; b.m.visible = false; p.y = Math.max(gh, 0);
+    for (let k = 0; k < 3; k++) puff(tmpB.set(p.x + (k - 1) * 3, p.y + k * 2, p.z), gh < 0 ? '#e8eef2' : '#6e6252', 2.2);
+    if (gh >= 0) { const mk = marks[markI++ % marks.length]; mk.position.set(p.x, gh + .2, p.z); mk.visible = true; }
+    const d = Math.hypot(p.x - TGT.x, p.z - TGT.z);
+    const verdict = d < 3.5 ? 'Fulltreff!' : d < 18 ? 'Treff i blinken!' : d < 34 ? 'Innanfor ytste ringen' : 'Bom';
+    const bp = d < 3.5 ? 250 : d < 18 ? 100 : d < 34 ? 40 : 0;
+    if (bp) { tally.bombe++; addPts(bp, d < 3.5 ? 'Fulltreff' : d < 18 ? 'Bombetreff' : 'Ytste ring'); }
+    if (d < 18) markTask('bombe');
+    showMsg(`${verdict}<br><small style="font-size:.6em">${Math.round(d)} m frå midten · ${bombsLeft} bomber att</small>`, 3500);
+  }
+}
+
+/* ---------- Poeng ---------- */
+let score = 0, best = 0, bumpT = 0;
+const tally = { avgang: 0, landing: 0, bombe: 0, skyt: 0, krasj: 0 };
+try { best = +localStorage.getItem('fornebu1940_rekord') || 0; } catch (e) { }
+function drawScore() { $('scVal').textContent = score.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' '); $('scBest').textContent = 'Rekord ' + best.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' '); }
+function addPts(n, label) {
+  score = Math.max(0, score + n);
+  if (score > best) { best = score; try { localStorage.setItem('fornebu1940_rekord', best); } catch (e) { } }
+  drawScore(); $('score').classList.add('bump'); bumpT = .6;
+  const el = document.createElement('div'); el.className = 'pt' + (n < 0 ? ' neg' : '');
+  el.textContent = `${n > 0 ? '+' : '−'}${Math.abs(n)}  ${label}`;
+  const box = $('pts'); box.prepend(el); while (box.children.length > 5) box.lastChild.remove();
+  setTimeout(() => el.remove(), 2500);
+}
+function summary() {
+  return `Økta: ${score.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' ')} poeng (rekord ${best.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' ')}) · avgangar ${tally.avgang} · landingar ${tally.landing} · bombetreff ${tally.bombe} · skytetreff ${tally.skyt} · krasj ${tally.krasj}`;
+}
+drawScore();
+
+/* ---------- Oppdraget ---------- */
+const MISSION = [
+  { k: 'avgang', t: 'Avgang', hint: 'full gass og ta av frå rullebana.' },
+  { k: 'bombe', t: 'Treff blinken', hint: 'bombeblinken ligg ' + MAP.tgtTxt + '. Kom lågt og rett inn, og slepp med V.' },
+  { k: 'ballong', t: 'Ballong', hint: 'dei oransje ballongane heng rundt flyplassen. Skyt med mellomrom.' },
+  { k: 'slep', t: 'Slepemål', hint: 'det gule slepeflyet sirklar over flyplassen i om lag 400 m. Kom inn frå sida mot slepemålet bak.' },
+  { k: 'landing', t: 'Land til slutt', hint: 'alt anna er klart – land mjukt på rullebana!' }];
+let done = {};
+const othersDone = () => MISSION.every(m => m.k === 'landing' || done[m.k]);
+function renderTasks(flash) {
+  $('tasks').innerHTML = MISSION.map(m => `<li class="${done[m.k] ? 'ok' : ''}${m.k === 'landing' && !done[m.k] && !othersDone() ? ' wait' : ''}${flash === m.k ? ' new' : ''}">${m.t}</li>`).join('');
+  const next = MISSION.find(m => !done[m.k]);
+  $('goalNext').textContent = next ? 'Neste: ' + next.hint : 'Oppdraget er fullført! Fly vidare for fleire poeng, eller trykk Ny start for eit nytt oppdrag.';
+}
+function markTask(k) {
+  if (done[k]) return; done[k] = true; renderTasks(k);
+  if (k !== 'landing' && othersDone()) showMsg('Alle måla er nådde!<br><small style="font-size:.6em">Land trygt på rullebana for å fullføre oppdraget</small>', 3500);
+}
+renderTasks();
+
+/* ---------- Skytemål: ballongar og slepemål ---------- */
+const balloons = [], balMat = new THREE.MeshLambertMaterial({ color: '#f0a530' }), balBand = new THREE.MeshLambertMaterial({ color: '#c8321e' });
+const tetherMat = new THREE.LineBasicMaterial({ color: '#3a3a36', transparent: true, opacity: .55 });
+function placeBalloon(b) {
+  const a = Math.random() * Math.PI * 2, r = 900 + Math.random() * 1700;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r, g = Math.max(groundAt(x, z), 0);
+  b.base.set(x, g + 120 + Math.random() * 260, z); b.g = g; b.alive = true; b.respawn = 0; b.grp.visible = true;
+}
+for (let i = 0; i < 6; i++) {
+  const grp = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 12), balMat);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(6.02, .5, 6, 24), balBand); band.rotation.x = Math.PI / 2; grp.add(body, band);
+  const lg = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+  const line = new THREE.Line(lg, tetherMat); scene.add(grp, line);
+  const b = { grp, line, base: new THREE.Vector3(), g: 0, alive: true, respawn: 0, ph: Math.random() * 6 }; placeBalloon(b); balloons.push(b);
+}
+// Slepefly med slepemål som sirklar over flyplassen
+const TOW_R = 900, TOW_V = 45;
+let towAlt = 0; for (let a = 0; a < Math.PI * 2; a += .05) towAlt = Math.max(towAlt, groundAt(Math.cos(a) * TOW_R, Math.sin(a) * TOW_R));
+towAlt = Math.max(towAlt + 180, 380);
+const tug = new THREE.Group();
+{
+  const m = new THREE.MeshStandardMaterial({ color: '#d8c25a', roughness: .6 }), d = new THREE.MeshStandardMaterial({ color: '#333', roughness: .7 });
+  const f = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 8), m), w = new THREE.Mesh(new THREE.BoxGeometry(12, .15, 1.8), m);
+  const t = new THREE.Mesh(new THREE.BoxGeometry(3.6, .1, 1), m), fin = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.3, 1), m);
+  const nose = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .7, 12), d); nose.rotation.x = Math.PI / 2;
+  w.position.z = 1; t.position.z = -3.6; fin.position.set(0, .7, -3.6); nose.position.z = 4.2; tug.add(f, w, t, fin, nose);
+}
+const sleeveGeo = new THREE.ConeGeometry(1.4, 9, 14, 1, true); sleeveGeo.rotateX(-Math.PI / 2);
+const sleeve = new THREE.Mesh(sleeveGeo, new THREE.MeshLambertMaterial({ color: '#f4f1e8', side: THREE.DoubleSide }));
+const sleeveTip = new THREE.Mesh(new THREE.CylinderGeometry(.6, .9, 2.2, 12, 1, true), new THREE.MeshLambertMaterial({ color: '#c8321e', side: THREE.DoubleSide }));
+sleeveTip.rotation.x = Math.PI / 2; sleeveTip.position.z = -4.6; sleeve.add(sleeveTip);
+const towLine = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), tetherMat);
+scene.add(tug, sleeve, towLine);
+const tow = { th: Math.random() * 6, sleeveAlive: true, respawn: 0 }, towTmp = new THREE.Vector3(), segA = new THREE.Vector3(), segB = new THREE.Vector3();
+function towPos(th, back, out) { const a = th - back / TOW_R; return out.set(Math.cos(a) * TOW_R, towAlt - back * .08, Math.sin(a) * TOW_R); }
+function segHit(p0, p1, c, r) {               // treff kula mellom p0 og p1 sfæren (c, r)?
+  segA.subVectors(p1, p0); const L2 = segA.lengthSq(); if (L2 < 1e-6) return p0.distanceTo(c) < r;
+  const t = THREE.MathUtils.clamp(segB.subVectors(c, p0).dot(segA) / L2, 0, 1);
+  return segB.copy(p0).addScaledVector(segA, t).distanceTo(c) < r;
+}
+function popAt(p, color, n = 14) { for (let i = 0; i < n; i++) spawnFx(p, rnd.set(rr(), rr(), rr()).normalize().multiplyScalar(6 + Math.random() * 10), color, .5 + Math.random() * .5, .6, 2.2, .95, 1.6); popSound(); }
+const bp0 = new THREE.Vector3();
+function updateTargets(dt, live, now) {
+  for (const b of balloons) {
+    if (!b.alive) { if ((b.respawn -= dt) <= 0) placeBalloon(b); continue; }
+    b.grp.position.copy(b.base); b.grp.position.y += Math.sin(now / 1600 + b.ph) * 2;
+    const a = b.line.geometry.attributes.position; a.setXYZ(0, b.grp.position.x, b.grp.position.y - 6, b.grp.position.z); a.setXYZ(1, b.base.x, b.g, b.base.z); a.needsUpdate = true;
+  }
+  tow.th += TOW_V / TOW_R * dt; tow.penaltyT = (tow.penaltyT || 0) - dt;
+  towPos(tow.th, 0, tug.position); tug.lookAt(towPos(tow.th + .02, 0, towTmp)); tug.rotateZ(-.18);
+  if (!tow.sleeveAlive && (tow.respawn -= dt) <= 0) { tow.sleeveAlive = true; sleeve.visible = true; showMsg('Nytt slepemål er ute', 1500); }
+  towPos(tow.th, 160, sleeve.position); sleeve.lookAt(towPos(tow.th, 150, towTmp));
+  const tl = towLine.geometry.attributes.position; tl.setXYZ(0, tug.position.x, tug.position.y, tug.position.z); tl.setXYZ(1, sleeve.position.x, sleeve.position.y, sleeve.position.z); tl.needsUpdate = true;
+  towLine.visible = sleeve.visible;
+  if (!live) return;
+  for (const k of bullets) {
+    if (k.life <= 0) continue;
+    const p1 = k.m.position; bp0.copy(p1).addScaledVector(k.v, -dt);
+    for (const b of balloons) if (b.alive && segHit(bp0, p1, b.grp.position, 7)) {
+      b.alive = false; b.respawn = 20; b.grp.visible = false; popAt(b.grp.position, '#f0a530'); k.life = 0; k.m.visible = false;
+      tally.skyt++; addPts(50, 'Ballong'); markTask('ballong'); break;
+    }
+    if (k.life <= 0) continue;
+    if (tow.sleeveAlive && (segHit(bp0, p1, sleeve.position, 4) || segHit(bp0, p1, towPos(tow.th, 165, towTmp), 3))) {
+      tow.sleeveAlive = false; tow.respawn = 15; sleeve.visible = false; popAt(sleeve.position, '#f4f1e8', 20); k.life = 0; k.m.visible = false;
+      tally.skyt++; addPts(150, 'Slepemål'); markTask('slep'); continue;
+    }
+    if (segHit(bp0, p1, tug.position, 5)) {
+      k.life = 0; k.m.visible = false;
+      if (tow.penaltyT <= 0) { tow.penaltyT = 4; addPts(-100, 'Du trefte slepeflyet!'); showMsg('Ikkje skyt på slepeflyet!<br><small style="font-size:.6em">Kom inn frå sida mot slepemålet</small>', 2200); }
+    }
+  }
+}
+
+/* ---------- Krasj: eksplosjon, røyk og vrakdelar ---------- */
+const fxGeo = new THREE.IcosahedronGeometry(1, 1), fx = [], debris = [], UP = new THREE.Vector3(0, 1, 0);
+for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(fxGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.visible = false; scene.add(m); fx.push({ m, v: new THREE.Vector3(), life: 0, max: 1, s0: 1, s1: 1, a: 1, drag: 1 }); }
+{
+  const mats = [new THREE.MeshStandardMaterial({ color: '#b9bec2', metalness: .5, roughness: .45 }), new THREE.MeshStandardMaterial({ color: '#2b2d2e', roughness: .7 })];
+  for (let i = 0; i < 16; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.3 + hash(i, 3) * 1.8, .06 + hash(i, 4) * .3, .2 + hash(i, 5) * 1.1), mats[i % 2]);
+    m.visible = false; scene.add(m); debris.push({ m, v: new THREE.Vector3(), w: new THREE.Vector3(), live: false });
+  }
+}
+const wreck = { p: new THREE.Vector3(), t: 0, emit: 0, wet: false }, rnd = new THREE.Vector3(), fxP = new THREE.Vector3();
+let fxI = 0, shake = 0, crashCard = 0;
+const rr = (a = 1) => (Math.random() - .5) * 2 * a;
+function spawnFx(p, v, color, life, s0, s1, a, drag) { const o = fx[fxI++ % fx.length]; o.m.position.copy(p); o.v.copy(v); o.life = o.max = life; Object.assign(o, { s0, s1, a, drag }); o.m.material.color.set(color); o.m.scale.setScalar(s0); o.m.material.opacity = a; o.m.visible = true; }
+function clearFx() { for (const o of fx) { o.life = 0; o.m.visible = false; } for (const d of debris) { d.live = false; d.m.visible = false; } wreck.t = 0; shake = 0; crashCard = 0; }
+function explode() {
+  const p = S.pos, wet = groundAt(p.x, p.z) < 0;
+  wreck.p.copy(p); wreck.wet = wet; wreck.t = wet ? 6 : 12; wreck.emit = 0; shake = 1; crashCard = 2;
+  for (let i = 0; i < 22; i++) {
+    rnd.set(rr(), Math.random(), rr()).normalize().multiplyScalar(5 + Math.random() * 14).addScaledVector(S.vel, .15);
+    if (wet) { rnd.y = 8 + Math.random() * 14; spawnFx(p, rnd, i % 2 ? '#ffffff' : '#d4e2e9', 1.3 + Math.random() * .7, 1.2, 6, .85, .9); }
+    else spawnFx(p, rnd, ['#fff1a8', '#ffc04a', '#ff7a1a', '#e0401a'][i % 4], .5 + Math.random() * .6, 2, 8 + Math.random() * 6, .95, 2.2);
+  }
+  if (!wet) for (let i = 0; i < 10; i++) spawnFx(p, rnd.set(rr(3), 4 + Math.random() * 5, rr(3)), '#3a3633', 2.5 + Math.random(), 3, 15, .75, .5);
+  for (const d of debris) {
+    d.m.position.copy(p); d.m.rotation.set(rr(3), rr(3), rr(3));
+    d.v.set(rr(14), 7 + Math.random() * 16, rr(14)).addScaledVector(S.vel, .3); d.w.set(rr(12), rr(12), rr(12));
+    d.live = true; d.m.visible = true;
+  }
+  crashSound(wet);
+}
+function updateFx(dt) {
+  shake = Math.max(0, shake - dt * 1.2);
+  if (state === 'crashed' && crashCard > 0 && (crashCard -= dt) <= 0) $('crash').style.display = 'flex';
+  if (wreck.t > 0) {
+    wreck.t -= dt; wreck.emit -= dt;
+    if (wreck.wet && state === 'crashed') S.pos.y = Math.max(S.pos.y - dt * 1.2, -8);
+    if (wreck.emit <= 0) {
+      const k = Math.min(1, wreck.t / 4);
+      fxP.copy(wreck.p).add(rnd.set(rr(1.5), 0, rr(1.5)));
+      if (wreck.wet) { wreck.emit = .25; spawnFx(fxP, rnd.set(rr(), 1.5, rr()), '#e8eef2', 1.4, 1, 4, .45 * k, .5); }
+      else {
+        wreck.emit = .08;
+        spawnFx(fxP, rnd.set(1.5 + rr(), 6 + Math.random() * 3, rr()), Math.random() < .5 ? '#2e2b29' : '#4d4843', 3.4, 2.5, 16, .6 * k, .25);
+        if (Math.random() < .6) spawnFx(fxP, rnd.set(rr(), 3 + Math.random() * 2, rr()), Math.random() < .5 ? '#ffb43a' : '#ff6a1a', .45, 1.8, .7, .9 * k, 1);
+        if (Math.random() < .12 * k) crackle();
+      }
+    }
+  }
+  for (const o of fx) {
+    if (o.life <= 0) continue;
+    o.life -= dt; const t = 1 - o.life / o.max;
+    o.m.position.addScaledVector(o.v, dt); o.v.multiplyScalar(Math.max(0, 1 - o.drag * dt));
+    o.m.scale.setScalar(o.s0 + (o.s1 - o.s0) * Math.sqrt(t)); o.m.material.opacity = o.a * (1 - t);
+    if (o.life <= 0) o.m.visible = false;
+  }
+  for (const d of debris) {
+    if (!d.live) continue;
+    d.v.y -= G * dt; d.m.position.addScaledVector(d.v, dt);
+    d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
+    const p = d.m.position, gh = groundAt(p.x, p.z);
+    if (p.y > Math.max(gh, 0)) continue;
+    if (gh < 0) { spawnFx(p, rnd.set(0, 4, 0), '#e8eef2', .7, .6, 2.5, .7, 1); d.live = false; d.m.visible = false; continue; }
+    p.y = gh + .1;
+    if (d.v.y < -3) { d.v.y *= -.3; d.v.x *= .5; d.v.z *= .5; d.w.multiplyScalar(.5); } else d.live = false;
+  }
+}
+
+/* ---------- Tilstand ---------- */
+const S = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), quat: new THREE.Quaternion(), w: new THREE.Vector3(),
+  thr: 0, onGround: true, crashed: false, flewFor: 0, maxAgl: 0, phase: 'takeoff', stalled: false };
+const inp = { pitch: 0, roll: 0, yaw: 0, brake: false, fire: false, kPitch: 0, kRoll: 0 };
+let state = 'menu', camMode = 0, paused = false;
+const CAMS = ['Jakt', 'Cockpit', 'Tårn'];
+
+function reset() {
+  S.pos.set(0, FIELD_H + 1.9, RWY_LEN / 2 - 60); S.vel.set(0, 0, 0); S.w.set(0, 0, 0);
+  S.quat.setFromAxisAngle(new THREE.Vector3(1, 0, 0), TAIL_DOWN);
+  S.thr = 0; S.onGround = true; S.crashed = false; S.flewFor = 0; S.maxAgl = 0; S.phase = 'takeoff'; S.toPending = false; S.toScored = false; S.engineOn = true; drawEng();
+  done = {}; renderTasks();
+  $('crash').style.display = 'none'; clearGuns(); clearBombs(); clearFx(); settle();
+}
+function settle() {                     // legg hjula på bakken
+  const wp = WHEEL.clone().applyQuaternion(S.quat).add(S.pos);
+  S.pos.y += groundAt(wp.x, wp.z) - wp.y;
+}
+
+/* ---------- Fysikk ---------- */
+const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), F = new THREE.Vector3(), tmp = new THREE.Vector3(), dq = new THREE.Quaternion();
+const onRunway = (x, z) => Math.abs(x) < RWY_W / 2 + 4 && Math.abs(z) < RWY_LEN / 2 + 10;
+function crash(why) {
+  S.crashed = true; state = 'crashed'; $('crTitle').textContent = 'Krasj!'; $('crTxt').textContent = why;
+  $('warn').style.display = 'none';
+  plane.rotateZ(.6); plane.rotateX(-.3); explode();
+  tally.krasj++; addPts(-200, 'Krasj'); $('crSum').textContent = summary();
+}
+function step(dt) {
+  X.set(1, 0, 0).applyQuaternion(S.quat); Y.set(0, 1, 0).applyQuaternion(S.quat); Z.set(0, 0, -1).applyQuaternion(S.quat);
+  const v = S.vel, spd = v.length(), rho = 1.225 * Math.exp(-S.pos.y / 8500);
+  const vf = v.dot(Z), vu = v.dot(Y), vr = v.dot(X);
+  const alpha = spd > 3 ? Math.atan2(-vu, Math.max(vf, .5)) : 0, beta = spd > 3 ? Math.atan2(vr, Math.max(vf, .5)) : 0;
+  let cl; const aa = Math.abs(alpha);
+  if (aa < A_STALL) cl = .25 + 5 * alpha;
+  else cl = Math.sign(alpha) * Math.max(.55, 1.6 - (aa - A_STALL) * 4.5);
+  S.stalled = !S.onGround && aa > A_STALL && spd > 5;
+  const q = .5 * rho * spd * spd;
+  F.set(0, -MASS * G, 0);
+  if (spd > 1) {
+    tmp.crossVectors(X, v).normalize().multiplyScalar(q * WING * cl); F.add(tmp);                        // løft
+    tmp.copy(v).normalize().multiplyScalar(-q * WING * (CD0 + K_IND * cl * cl + (S.stalled ? .12 : 0))); F.add(tmp); // motstand
+    F.addScaledVector(X, -q * WING * .45 * Math.sin(beta));                                               // sidekraft
+  }
+  const thrust = !S.engineOn ? 0 : S.thr * Math.min(T_STATIC, P_MAX / Math.max(spd, 30));
+  F.addScaledVector(Z, thrust);
+
+  // Roter: kontrollrate + stabilitet
+  const eff = Math.min(1.2, q / (.5 * 1.225 * 55 * 55));
+  const tw = new THREE.Vector3(
+    inp.pitch * 1.05 * eff - alpha * 2.6 * eff,
+    -inp.yaw * .5 * eff - beta * 2.2 * eff,
+    -inp.roll * 1.7 * Math.min(1, eff));
+  if (!S.onGround && spd > 15) {                                                 // hjelp: dempar pendling og rettar opp vengene ved slepp
+    const gamma = Math.asin(THREE.MathUtils.clamp(v.y / spd, -1, 1));
+    tw.x += -gamma * .7 * eff * (1 - Math.abs(inp.pitch));
+    tw.z += -X.y * .45 * (1 - Math.abs(inp.roll));
+  }
+  if (S.stalled) { tw.z += (vnoise(performance.now() / 300, 1) - .5) * 1.6; tw.x -= .3; }
+  if (S.onGround) {
+    const steer = inp.yaw + inp.roll * .7;
+    tw.y += -steer * .55 * Math.min(1, spd / 4) * (spd < 35 ? 1 : .3);
+    tw.z = -X.y * 6;                                                              // vengene vatn på bakken
+    const pitch = Math.asin(THREE.MathUtils.clamp(Z.y, -1, 1));
+    tw.x += (TAIL_DOWN - pitch) * 3 * Math.max(0, 1 - spd / 30);                    // halen fell når farten er låg
+  }
+  S.w.lerp(tw, Math.min(1, (S.onGround ? 7 : 3.2) * dt));
+  const wl = S.w.length();
+  if (wl > 1e-6) { dq.setFromAxisAngle(tmp.copy(S.w).divideScalar(wl), wl * dt); S.quat.multiply(dq).normalize(); }
+
+  // Bakken
+  if (S.onGround) {
+    const normal = Math.max(0, MASS * G - Math.max(0, F.y - (-MASS * G)) );
+    const hv = tmp.set(v.x, 0, v.z), hs = hv.length();
+    if (hs > .05) F.addScaledVector(hv.normalize(), -(.03 + (inp.brake ? .38 : 0)) * normal);
+  }
+  v.addScaledVector(F, dt / MASS);
+  if (S.onGround) {                                                                // ingen skrens sidelengs
+    tmp.set(X.x, 0, X.z).normalize(); v.addScaledVector(tmp, -v.dot(tmp) * Math.min(1, 9 * dt));
+    if (v.length() < .15 && S.thr < .05) v.set(0, 0, 0);
+  }
+  S.pos.addScaledVector(v, dt);
+
+  // Kontakt
+  const wp = WHEEL.clone().applyQuaternion(S.quat).add(S.pos), gH = groundAt(wp.x, wp.z), gy = Math.max(gH, 0);
+  const nose = tmp.set(0, -.2, -4.5).applyQuaternion(S.quat).add(S.pos);
+  if (!S.onGround && nose.y < Math.max(groundAt(nose.x, nose.z), 0)) return crash('Nasa traff bakken. Hald nasa litt over horisonten når du nærmar deg bakken.');
+  for (const sx of [-4.9, 4.9]) { const tip = new THREE.Vector3(sx, -.5, -1.4).applyQuaternion(S.quat).add(S.pos); if (tip.y < Math.max(groundAt(tip.x, tip.z), 0) - .05) return crash('Vengen tok i bakken. Hald vengene vatrette før du landar.'); }
+  if (wp.y <= gy) {
+    if (!S.onGround) {
+      const vs = v.y, bank = Math.abs(Math.asin(THREE.MathUtils.clamp(X.y, -1, 1))) * 57.3;
+      const slope = Math.hypot(groundAt(wp.x + 5, wp.z) - groundAt(wp.x - 5, wp.z), groundAt(wp.x, wp.z + 5) - groundAt(wp.x, wp.z - 5)) / 10;
+      if (gH < 0) return crash('Du landa i sjøen. ' + MAP.sea);
+      if (vs < -6) return crash(`For hardt nedslag: ${(-vs).toFixed(1)} m/s. Prøv å kome ned med under 3 m/s.`);
+      if (bank > 20) return crash('For mykje krengning ved landing.');
+      if (slope > .18 && spd > 8) return crash('Terrenget var for bratt til å lande på.');
+      S.onGround = true; S.toPending = false;
+      if (S.toScored) {                                   // poeng berre éin gong per avgang (ikkje for sprett)
+        S.toScored = false; tally.landing++;
+        const rwOk = onRunway(wp.x, wp.z);
+        let lp = vs > -1.5 ? 300 : vs > -3 ? 150 : 50, ll = vs > -1.5 ? 'Mjuk landing' : vs > -3 ? 'Grei landing' : 'Hard landing';
+        if (!rwOk) { lp = Math.round(lp / 2); ll += ' (utanfor banen)'; }
+        addPts(lp, ll);
+        const fromThr = v.z < 0 ? RWY_LEN / 2 - wp.z : wp.z + RWY_LEN / 2;
+        if (rwOk && fromThr > 0 && fromThr < 400) addPts(100, 'Presis landing');
+      }
+      if (S.flewFor > 4) {
+        const rating = vs > -1.5 ? 'Mjuk landing!' : vs > -3 ? 'Grei landing.' : 'Hard landing – men flyet heldt.';
+        const where = onRunway(wp.x, wp.z) ? '' : ' (utanfor banen)';
+        showMsg(`${rating}${where}<br><small style="font-size:.6em">${(-vs).toFixed(1)} m/s ned · ${Math.round(spd * 3.6)} km/t</small>`, 4000);
+        if (onRunway(wp.x, wp.z) && othersDone() && !done.landing) {
+          markTask('landing'); addPts(500, 'Heile oppdraget fullført!');
+          showMsg('Oppdraget er fullført!<br><small style="font-size:.6em">Godt flyge – rull ut og bremse (B)</small>', 5000);
+        }
+      }
+    }
+    S.pos.y += gy - wp.y; if (v.y < 0) v.y = 0;
+    const pitch = Math.asin(THREE.MathUtils.clamp(Z.y, -1, 1));
+    if (pitch > TAIL_DOWN + .01) { dq.setFromAxisAngle(new THREE.Vector3(1, 0, 0), TAIL_DOWN - pitch); S.quat.multiply(dq); S.w.x = Math.min(S.w.x, 0); }
+    if (pitch < -.09 && spd > 6) return crash('Flyet tippa over på nasa. Ikkje skyv stikka for langt fram på bakken.');
+    if (gH < 0) return crash('Du køyrde ut i sjøen.');
+    if (spd > 8 && !onRunway(wp.x, wp.z)) {
+      const sl = Math.hypot(groundAt(wp.x + 5, wp.z) - groundAt(wp.x - 5, wp.z), groundAt(wp.x, wp.z + 5) - groundAt(wp.x, wp.z - 5)) / 10;
+      if (sl > .15) return crash('Du rulla inn i ulendt terreng.');
+    }
+  } else if (wp.y > gy + .05) {
+    if (S.onGround && spd > 15) showMsg('Lufta under vengene!', 1600);
+    if (S.onGround && onRunway(wp.x, wp.z)) S.toPending = true;
+    S.onGround = false;
+  }
+  if (!S.onGround) S.flewFor += dt;
+  const agl = S.pos.y - Math.max(groundAt(S.pos.x, S.pos.z), 0);
+  S.maxAgl = Math.max(S.maxAgl, agl);
+  if (S.toPending && !S.onGround && agl > 40) { S.toPending = false; S.toScored = true; tally.avgang++; addPts(100, 'Avgang'); markTask('avgang'); }
+
+  if (Math.abs(S.pos.x) > SIZE / 2 - 1000 || Math.abs(S.pos.z) > SIZE / 2 - 1000) showMsg('Du er ved kanten av kartet – snu!', 1200);
+}
+
+/* ---------- Input ---------- */
+const keys = {};
+addEventListener('keydown', e => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+  if (e.code === 'Space' && state === 'fly' && document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  keys[e.code] = true;
+  if (e.code === 'KeyV' && !e.repeat) dropBomb();
+  if (e.code === 'KeyC') cycleCam();
+  if (e.code === 'KeyM') toggleSound();
+  if (e.code === 'KeyE' && !e.repeat && state === 'fly') toggleEngine();
+  if (e.code === 'KeyR' && state !== 'menu') { reset(); state = 'fly'; }
+  if (e.code === 'KeyP' && state === 'fly') { paused = !paused; showMsg(paused ? 'Pause' : '', paused ? 1e9 : 1); }
+});
+addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault(); keys[e.code] = false; });
+const touch = { thr: null, sx: 0, sy: 0, brake: false, fire: false };
+function readInput(dt) {
+  const ramp = (cur, target, r) => cur + Math.max(-r * dt, Math.min(r * dt, target - cur));
+  const kp = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0), kr = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  inp.kPitch = ramp(inp.kPitch, kp, kp ? 1.7 : 4); inp.kRoll = ramp(inp.kRoll, kr, kr ? 2.4 : 5);
+  let pitch = inp.kPitch, roll = inp.kRoll, yaw = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  if (keys.KeyW || keys.ShiftLeft) S.thr = Math.min(1, S.thr + .6 * dt);
+  if (keys.KeyS || keys.ControlLeft) S.thr = Math.max(0, S.thr - .6 * dt);
+  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
+  if (gp) {
+    const dz = a => Math.abs(a) < .12 ? 0 : a;
+    roll += dz(gp.axes[0] || 0); pitch += dz(gp.axes[1] || 0); yaw += dz(gp.axes[2] || 0);
+    const up = gp.buttons[7]?.value || 0, dn = gp.buttons[6]?.value || 0;
+    S.thr = Math.max(0, Math.min(1, S.thr + (up - dn) * .6 * dt));
+    if (gp.buttons[0]?.pressed) inp.brake = true;
+  }
+  if (touch.thr !== null) S.thr = touch.thr;
+  pitch += touch.sy; roll += touch.sx;
+  inp.pitch = THREE.MathUtils.clamp(pitch, -1, 1); inp.roll = THREE.MathUtils.clamp(roll, -1, 1); inp.yaw = THREE.MathUtils.clamp(yaw, -1, 1);
+  inp.brake = !!(keys.KeyB || touch.brake || (gp && gp.buttons[0]?.pressed));
+  inp.fire = !!(keys.Space || touch.fire || (gp && (gp.buttons[5]?.pressed || gp.buttons[1]?.pressed)));
+  const gpB = !!(gp && gp.buttons[2]?.pressed); if (gpB && !inp.gpBomb) dropBomb(); inp.gpBomb = gpB;
+}
+// Berøring
+function drag(el, fn, end) {
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); fn(e); });
+  el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) fn(e); });
+  el.addEventListener('pointerup', () => end && end()); el.addEventListener('pointercancel', () => end && end());
+}
+drag($('thr'), e => { const r = $('thr').getBoundingClientRect(); touch.thr = THREE.MathUtils.clamp(1 - (e.clientY - r.top - 17) / (r.height - 34), 0, 1); });
+drag($('stk'), e => {
+  const r = $('stk').getBoundingClientRect(), dx = (e.clientX - r.left - r.width / 2) / (r.width / 2), dy = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+  touch.sx = THREE.MathUtils.clamp(dx, -1, 1); touch.sy = THREE.MathUtils.clamp(dy, -1, 1);
+}, () => { touch.sx = 0; touch.sy = 0; });
+const brk = $('brk');
+brk.addEventListener('pointerdown', () => { touch.brake = true; brk.classList.add('on'); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) brk.addEventListener(ev, () => { touch.brake = false; brk.classList.remove('on'); });
+$('bomb').addEventListener('pointerdown', e => { e.preventDefault(); dropBomb(); });
+const fireB = $('fire');
+fireB.addEventListener('pointerdown', () => { touch.fire = true; fireB.classList.add('on'); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) fireB.addEventListener(ev, () => { touch.fire = false; fireB.classList.remove('on'); });
+
+/* ---------- Lyd ---------- */
+let ac = null, osc1, osc2, gain, lp, noiseBuf, boomBuf, soundOn = true;
+function initSound() {
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    osc1 = ac.createOscillator(); osc2 = ac.createOscillator(); osc1.type = 'sawtooth'; osc2.type = 'square';
+    lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; gain = ac.createGain(); gain.gain.value = 0;
+    noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * .08), ac.sampleRate);
+    { const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); }
+    boomBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 2.5), ac.sampleRate);
+    { const d = boomBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    osc1.connect(lp); osc2.connect(lp); lp.connect(gain); gain.connect(ac.destination); osc1.start(); osc2.start();
+  } catch (e) { ac = null; }
+}
+function sound(thr, spd) {
+  if (!ac) return; const t = ac.currentTime, f = 32 + thr * 58 + spd * .12;
+  osc1.frequency.setTargetAtTime(f, t, .1); osc2.frequency.setTargetAtTime(f * 1.505, t, .1);
+  gain.gain.setTargetAtTime(soundOn && S.engineOn && state === 'fly' && !paused ? .035 + thr * .07 : 0, t, .1);
+}
+function gunSound() {
+  if (!ac || !soundOn || !noiseBuf) return; const t = ac.currentTime;
+  const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = noiseBuf;
+  g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + .07);
+  src.connect(g); g.connect(ac.destination); src.start(t); src.stop(t + .08);
+}
+function popSound() {
+  if (!ac || !soundOn || !noiseBuf) return; const t = ac.currentTime;
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = noiseBuf;
+  f.type = 'bandpass'; f.frequency.value = 1400; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .25);
+  src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t); src.stop(t + .3);
+}
+function crackle() {
+  if (!ac || !soundOn || !noiseBuf) return; const t = ac.currentTime;
+  const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = noiseBuf; src.playbackRate.value = .5 + Math.random();
+  g.gain.setValueAtTime(.025 + Math.random() * .03, t); g.gain.exponentialRampToValueAtTime(.001, t + .06);
+  src.connect(g); g.connect(ac.destination); src.start(t); src.stop(t + .1);
+}
+function crashSound(wet) {
+  if (!ac) return; const t = ac.currentTime;
+  gain.gain.cancelScheduledValues(t); gain.gain.setTargetAtTime(0, t, .03);
+  if (!soundOn || !boomBuf) return;
+  const boom = (at, vol, f0, f1, len) => {
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = boomBuf; src.playbackRate.value = .8 + Math.random() * .4; f.type = 'lowpass';
+    f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + len);
+    g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + .01); g.gain.exponentialRampToValueAtTime(.001, at + len);
+    src.connect(f); f.connect(g); g.connect(ac.destination); src.start(at); src.stop(at + len + .05);
+  };
+  const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(wet ? 90 : 75, t); o.frequency.exponentialRampToValueAtTime(28, t + .7);
+  og.gain.setValueAtTime(wet ? .3 : .55, t); og.gain.exponentialRampToValueAtTime(.001, t + .8);
+  o.connect(og); og.connect(ac.destination); o.start(t); o.stop(t + .85);
+  if (wet) { boom(t, .45, 900, 120, 1); boom(t + .05, .3, 5000, 500, 1.6); }
+  else { boom(t, .8, 2600, 110, 2); boom(t + .32, .35, 1500, 180, 1); boom(t + .75, .22, 1000, 150, .9); }
+}
+function drawEng() { const b = $('bEng'); if (!b) return; b.innerHTML = `Motor<span>: ${S.engineOn ? 'på' : 'av'}</span>`; b.classList.toggle('off', !S.engineOn); }
+function toggleEngine() { S.engineOn = !S.engineOn; drawEng(); showMsg(S.engineOn ? 'Motoren går' : 'Motoren er slått av<br><small style="font-size:.6em">Trykk E for å starte han att</small>', 2200); }
+document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
+function toggleSound() { soundOn = !soundOn; $('bSnd').textContent = soundOn ? 'Lyd' : 'Lyd av'; }
+
+/* ---------- Kamera, UI ---------- */
+function cycleCam() { camMode = (camMode + 1) % 3; $('bCam').innerHTML = `Kamera<span>: ${CAMS[camMode]}</span>`; plane.visible = true; }
+const camPos = new THREE.Vector3(0, 30, 900), camUp = new THREE.Vector3(0, 1, 0), look = new THREE.Vector3();
+function updateCamera(dt) {
+  if (camMode === 0) {
+    const down = state === 'crashed';
+    let want;
+    if (down) { want = tmp.set(-Z.x, 0, -Z.z); if (want.lengthSq() < 1e-4) want.set(0, 0, 1); want.normalize().multiplyScalar(38).add(S.pos); want.y = S.pos.y + 15; }
+    else want = tmp.copy(S.pos).addScaledVector(Z, -17).addScaledVector(Y, 4.5);
+    camPos.lerp(want, 1 - Math.exp(-dt * (down ? 1.5 : 5))); camera.position.copy(camPos);
+    const g = Math.max(groundAt(camPos.x, camPos.z), 0) + 1.5; if (camera.position.y < g) camera.position.y = g;
+    camUp.lerp(down ? UP : Y, 1 - Math.exp(-dt * 3)); camera.up.copy(camUp);
+    camera.lookAt(down ? look.copy(wreck.p) : look.copy(S.pos).addScaledVector(Z, 25)); camera.fov = 62;
+  } else if (camMode === 1) {
+    camera.position.copy(tmp.set(0, 1.02, .75).applyQuaternion(S.quat).add(S.pos));
+    camera.quaternion.copy(S.quat); camera.fov = 75;
+  } else {
+    camera.position.set(70, FIELD_H + 18, 250); camera.up.set(0, 1, 0); camera.lookAt(S.pos);
+    camera.fov = THREE.MathUtils.clamp(2200 / Math.max(30, camera.position.distanceTo(S.pos)) * 6, 4, 60);
+  }
+  if (shake > 0) camera.position.add(rnd.set(rr(), rr(), rr()).multiplyScalar(shake * shake * 1.6));
+  camera.near = camMode === 1 ? .1 : .5; camera.updateProjectionMatrix();
+}
+const mP = new THREE.Vector3();
+function updateMarker() {
+  const el = $('tmark');
+  if (state !== 'fly' || !tow.sleeveAlive) { el.style.display = 'none'; return; }
+  camera.updateMatrixWorld(); mP.copy(sleeve.position).project(camera);
+  let x = mP.x, y = mP.y; const behind = mP.z > 1;
+  if (behind) { x = -x; y = -y; if (Math.hypot(x, y) < .01) y = -1; }
+  const m = Math.max(Math.abs(x) / .9, Math.abs(y) / .8);
+  if (behind || m > 1) { x /= m; y /= m; }
+  const d = S.pos.distanceTo(sleeve.position);
+  el.textContent = 'Slepemål · ' + (d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km');
+  el.style.display = 'flex'; el.style.left = ((x + 1) / 2 * host.clientWidth) + 'px'; el.style.top = ((1 - y) / 2 * host.clientHeight) + 'px';
+}
+let msgT = 0;
+function showMsg(html, ms) { const m = $('msg'); m.innerHTML = html; m.style.opacity = html ? 1 : 0; msgT = ms; }
+let hudT = 0;
+function updateHud(dt) {
+  if ((hudT -= dt) > 0) return; hudT = .1;
+  const agl = S.pos.y - Math.max(groundAt(S.pos.x, S.pos.z), 0) - 1.6;
+  const hdg = (Math.round(THREE.MathUtils.radToDeg(Math.atan2(Z.x, -Z.z)) + MAP.hdgOff + 360) % 360) || 360;
+  $('hSpd').textContent = Math.round(S.vel.length() * 3.6);
+  $('hAlt').textContent = Math.max(0, Math.round(agl));
+  $('hVs').textContent = (S.vel.y >= 0 ? '+' : '') + S.vel.y.toFixed(1);
+  $('hThr').textContent = Math.round(S.thr * 100);
+  $('hHdg').textContent = String(hdg).padStart(3, '0');
+  $('warn').style.display = S.stalled && state === 'fly' ? 'block' : 'none';
+  $('thrK').style.bottom = `calc(${S.thr * 100}% - ${S.thr * 34}px)`;
+  $('stkK').style.transform = `translate(${touch.sx * 50}px,${touch.sy * 50}px)`;
+}
+function resize() { const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(host);
+
+$('bGo').addEventListener('click', () => { $('menu').style.display = 'none'; if (!ac) initSound(); ac && ac.resume && ac.resume(); state = 'fly'; showMsg(coarse ? 'Dra gass-spaken til venstre opp' : 'Gje gass med W', 2500); });
+$('bAgain').addEventListener('click', () => { reset(); state = 'fly'; });
+$('bZero').addEventListener('click', () => { score = 0; for (const k in tally) tally[k] = 0; drawScore(); $('crSum').textContent = summary(); });
+$('bRst').addEventListener('click', () => { reset(); if (state !== 'menu') state = 'fly'; });
+$('bCam').addEventListener('click', cycleCam);
+$('bSnd').addEventListener('click', toggleSound);
+$('bEng').addEventListener('click', () => { if (state === 'fly') toggleEngine(); });
+
+/* ---------- Namnelappar ---------- */
+const LBL_MAX = { by: 14000, stad: 6000, fjell: 16000, øy: 16000, sjø: 9000 }, LBL_UP = { by: 45, stad: 30, fjell: 30, øy: 140, sjø: 15 };
+const labels = MAP.labels.map(l => {
+  const el = document.createElement('div'); el.className = 'lbl ' + l.t; el.textContent = l.n; $('labels').appendChild(el);
+  const g = l.t === 'sjø' ? 0 : Math.max(groundAt(l.x, l.z), 0);
+  return { ...l, el, p: new THREE.Vector3(l.x, g + LBL_UP[l.t], l.z), hid: false, vis: false };
+});
+let showNames = true, occT = 0;
+try { showNames = localStorage.getItem('fornebu1940_names') !== '0'; } catch (e) { }
+const bNames = $('bNames');
+if (!labels.length) bNames.style.display = 'none';
+function drawNames() { bNames.classList.toggle('off', !showNames); bNames.textContent = showNames ? 'Namn' : 'Namn av'; }
+function toggleNames() { showNames = !showNames; drawNames(); try { localStorage.setItem('fornebu1940_names', showNames ? '1' : '0'); } catch (e) { } }
+bNames.addEventListener('click', toggleNames);
+addEventListener('keydown', e => { if (e.code === 'KeyN' && !e.repeat && labels.length) toggleNames(); });
+drawNames();
+const lP = new THREE.Vector3(), lQ = new THREE.Vector3();
+function updateLabels(dt) {
+  if (!labels.length) return;
+  const cam = camera.position, W = host.clientWidth, Hh = host.clientHeight, checkOcc = (occT -= dt) <= 0;
+  if (checkOcc) occT = .25;
+  camera.updateMatrixWorld();
+  for (const l of labels) {
+    const d = cam.distanceTo(l.p), max = LBL_MAX[l.t];
+    let show = showNames && state !== 'menu' && d < max && d > 120;
+    if (show) { lP.copy(l.p).project(camera); if (lP.z > 1 || Math.abs(lP.x) > 1.1 || Math.abs(lP.y) > 1.1) show = false; }
+    if (show && checkOcc) {                         // skjult bak fjell?
+      l.hid = false;
+      for (let k = 1; k < 14; k++) { lQ.lerpVectors(cam, l.p, k / 14); if (lQ.y < groundAt(lQ.x, lQ.z) + 3) { l.hid = true; break; } }
+    }
+    if (show && l.hid) show = false;
+    if (show !== l.vis) { l.el.style.display = show ? 'flex' : 'none'; l.vis = show; }
+    if (!show) continue;
+    const sc = THREE.MathUtils.clamp(1.25 - d / 18000, .8, 1.2);
+    l.el.style.opacity = Math.min(1, (max - d) / (max * .25)).toFixed(2);
+    l.el.style.transform = `translate(${((lP.x + 1) / 2 * W).toFixed(1)}px,${((1 - lP.y) / 2 * Hh).toFixed(1)}px) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
+  }
+}
+
+/* ---------- Hovudløkke ---------- */
+reset(); resize();
+let last = performance.now(), acc = 0; const DT = 1 / 120;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (state === 'fly' && !paused) {
+    readInput(dt); acc += dt;
+    while (acc >= DT && state === 'fly') { step(DT); acc -= DT; }
+    plane.position.copy(S.pos); plane.quaternion.copy(S.quat);
+  } else { plane.position.copy(S.pos); if (state === 'menu') plane.quaternion.copy(S.quat); }
+  X.set(1, 0, 0).applyQuaternion(S.quat); Y.set(0, 1, 0).applyQuaternion(S.quat); Z.set(0, 0, -1).applyQuaternion(S.quat);
+  if (state === 'fly' && !paused) { updateGuns(dt, Z); updateBombs(dt); }
+  sound(S.thr, S.vel.length());
+  if (!paused) { updateFx(dt); updateTargets(dt, state === 'fly', now); }
+  if (bumpT > 0 && (bumpT -= dt) <= 0) $('score').classList.remove('bump');
+  const rpm = state === 'crashed' || !S.engineOn ? 0 : .15 + S.thr * .85;
+  plane.userData.prop.rotation.z += rpm * 70 * dt; plane.userData.disc.material.opacity = rpm * .35;
+  const gy = Math.max(groundAt(S.pos.x, S.pos.z), 0), agl = S.pos.y - gy;
+  shadow.visible = agl < 250; shadow.position.set(S.pos.x, gy + .15, S.pos.z); shadow.scale.setScalar(1 + agl / 120); shadow.material.opacity = .28 * (1 - agl / 250);
+  updateCamera(dt); updateHud(dt); updateMarker(); updateLabels(dt);
+  if (msgT > 0 && (msgT -= dt * 1000) <= 0) $('msg').style.opacity = 0;
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__sim = { S, inp, keys, get state() { return state; }, setPaused(v) { paused = v; }, run(n) { for (let i = 0; i < n && state === 'fly'; i++) step(DT); }, reset() { reset(); state = 'fly'; }, get score() { return score; }, tally, balloons, tow, sleeve, tug, bullets, get done() { return done; } };
+}
+</script>
+</body>
+</html>
