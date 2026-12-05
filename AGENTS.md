@@ -4,7 +4,7 @@ Denne fila gjeld for alle KI-verktøy som arbeider i repoet (Claude Code, Antigr
 
 ## Prosjektet
 
-Flysimulator i nettlesaren: ein Gloster Gladiator (biplan frå 1940) med avgang, landing, skyting, øvingsbomber, poeng og oppdragsliste. Eitt kart i ekte storleik over Vestlandet frå Bergen til Sandnes (terreng frå Kartverket), med fire flyplassar: Sørstokken (Stord), Flesland (Bergen), Karmøy (Haugesund) og Sola (Stavanger). Flytida mellom dei skal vere realistisk. Eigar: Frode (GitHub: Frodolini), IT-lærar ved Stord vgs.
+Flysimulator i nettlesaren: ein Gloster Gladiator (biplan frå 1940) med avgang, landing, skyting, øvingsbomber, eit fiendefly (bot), poeng og oppdragsliste. Eitt kart i ekte storleik over Vestlandet frå Bergen til Sandnes (terreng frå Kartverket), med fire flyplassar: Sørstokken (Stord), Flesland (Bergen), Karmøy (Haugesund) og Sola (Stavanger). Flytida mellom dei skal vere realistisk. Eigar: Frode (GitHub: Frodolini), IT-lærar ved Stord vgs.
 
 Neste store steg er fleirspelar på LAN med Node.js og WebSocket (sjå «Vegen vidare»).
 
@@ -25,7 +25,7 @@ Neste store steg er fleirspelar på LAN med Node.js og WebSocket (sjå «Vegen v
 - **Ingen byggesteg.** Spelet skal køyre som statiske filer. Ingen npm-pakkar i klienten, ingen bundlar.
 - **Three.js** blir lasta via importmap frå `cdn.jsdelivr.net/npm/three@0.170.0`. Ikkje byt versjon utan grunn.
 - **Behald éi HTML-fil** så lenge det går an. Klientkode for fleirspelar kan gå i same fil.
-- **Mobil og berøringsskjerm skal fungere:** gass-spak, stikke og knappane i `#touch`. Test på 390 px breidd.
+- **Mobil og berøringsskjerm skal fungere:** gass-spak, stikke, vipp-styring og knappane i `#touch`. Test på 390 px breidd og på iPad.
 - **Ikkje legg inn personopplysningar**, til dømes heimeadresser eller koordinatar for der folk bur. Repoet kan bli offentleg.
 - **Kreditér Kartverket** (CC BY 4.0) når du brukar data derifrå.
 
@@ -33,7 +33,7 @@ Neste store steg er fleirspelar på LAN med Node.js og WebSocket (sjå «Vegen v
 
 Skriptet er ein ES-modul pakka i `{ … }`. Seksjonane er merka `/* ---------- Namn ---------- */`, i denne rekkjefølgja:
 
-Konstantar → Verda → Terreng → Scene → Flyet → Våpen → Øvingsbomber og blink → Poeng → Oppdraget → Skytemål → Krasj → Tilstand → Fysikk → Input → Lyd → Kamera, UI → Namnelappar → Hovudløkke.
+Konstantar → Verda → Terreng → Scene → Flyet → Våpen → Øvingsbomber og blink → Poeng → Oppdraget → Skytemål → Fiendefly (bot) → Krasj → Tilstand → Fysikk → Input → Lyd → Kamera, UI → Namnelappar → Hovudløkke.
 
 ### Koordinatar og einingar
 
@@ -66,17 +66,36 @@ Konstantar → Verda → Terreng → Scene → Flyet → Våpen → Øvingsbombe
 - Halehjulsfly: står med om lag 9° nase opp (`TAIL_DOWN`).
 - Krasjreglar: for hardt nedslag (< −6 m/s), krengning > 20°, nase eller vengtipp i bakken, sjø, bratt terreng.
 
+### Fiendefly (bot)
+
+- Eitt fiendefly, styrt av `updateBot(dt)` i hovudløkka (ikkje i `step`). Kinematisk: posisjon, retning `bot.d`, fart `bot.v`, avgrensa svingrate. Ingen full fysikk.
+- Nivå i `BOT_LVL[1..3]` (lett, middels, vanskeleg): fart, svingrate, skytekjegle, rekkjevidd, spreiing, treffradius, skade per treff, kor mange treff det tåler, forsprang i siktet og kor ofte det vrir seg unna. `bot.lvl = 0` er av.
+- Modus: `attack` (jagar med forsprang og skyt i salvar), `break` (bryt av under 160 m), `evade` (vrir seg unna når spelaren sit bak), `patrol` (sirklar når spelaren står på bakken eller har krasja; skyt ikkje då).
+- Ser framover langs kursen og trekkjer opp for å halde om lag 140 m over terrenget, og held seg 4 km innanfor kartkanten.
+- Dukkar opp 6 s etter at spelaren er over 150 m, og 20 s etter at det er skote ned. `reset()` fjernar det.
+- Spelaren har `S.hp` (0–100), vist i `#hp`. Fiendeskot (`ebullets`) gir skade, og på 0 kallar `hurtPlayer` `crash()`. Stå i ro på bakken for å reparere.
+- Poeng: skote ned 400, krasja i terrenget medan spelaren er i lufta 200. Tel i `tally.fiende`. Ikkje ein del av oppdragslista.
+- Seinare på LAN: andre spelarar kan erstatte boten, men behald han for øving åleine.
+
+### Vipp-styring (nettbrett)
+
+- Knappen `#tiltB` («VIPP») i `#touch`. `toggleTilt()` ber om løyve med `DeviceOrientationEvent.requestPermission()` på iOS (må skje i eit klikk), og lyttar så på `deviceorientation`.
+- `onTilt` reknar om beta/gamma til «opp»-vektoren i skjermen sine aksar (brukar `window.orientation` eller `screen.orientation.angle`). Det gir lik styring på langs og på tvers, og ingen hopp når brettet passerer loddrett.
+- Midtstillinga (`tilt.r0`, `tilt.p0`) blir sett når vipp blir slått på, i `reset()` og når skjermen roterer. Fullt utslag ved 28° rull og 25° stamp, dødsone 2°. Verdiane blir lagde til `inp.roll`/`inp.pitch` i `readInput`.
+- Når vipp er på, får `<html>` klassen `tilt`: stikka blir gøymd, og SKYT/BOMBE flyttar ned.
+- **Krev sikker tilkopling (https).** På LAN over vanleg http vil iOS ikkje gi sensordata. Tenk på dette når fleirspelarserveren kjem (sjølvsignert sertifikat, Tailscale eller Cloudflare Tunnel).
+
 ### Spelstatus
 
 `state`: `'menu' | 'fly' | 'crashed'`, pluss `paused`. `reset()` set flyet tilbake og nullstiller oppdraget. Poenga varer heile økta.
 
 ### localStorage-nøklar
 
-`flysim_start` (startflyplass), `fornebu1940_rekord` og `fornebu1940_names` (eldre namn som er behaldne, så rekorden ikkje forsvinn). Bruk alltid `try/catch`.
+`flysim_start` (startflyplass), `flysim_fiende` (nivå for fiendeflyet, 0–3, standard 1), `fornebu1940_rekord` og `fornebu1940_names` (eldre namn som er behaldne, så rekorden ikkje forsvinn). Bruk alltid `try/catch`.
 
 ### Testkrok
 
-`window.__sim` gir tilgang til `S`, `inp`, `run(n)` (køyrer n fysikksteg), `setPaused()`, `reset()`, `setBase(id)`, `base`, `AIRPORTS`, `RUNWAYS`, `groundAt`, `runwayAt`, `visited`, `tiles`, `renderer`, `score`, `tally`, `done` og skytemåla. **Ikkje fjern han.** Han blir brukt til automatiske testar.
+`window.__sim` gir tilgang til `tilt`, `S`, `inp`, `run(n)` (køyrer n fysikksteg), `setPaused()`, `reset()`, `setBase(id)`, `base`, `AIRPORTS`, `RUNWAYS`, `groundAt`, `runwayAt`, `visited`, `tiles`, `renderer`, `score`, `tally`, `done`, skytemåla og fiendeflyet (`bot`, `enemy`, `ebullets`, `setBotLvl(n)`, `spawnBot()`, `runBot(n, dt)` som køyrer n steg av boten). **Ikkje fjern han.** Han blir brukt til automatiske testar.
 
 ## Køyring og testing
 
@@ -91,6 +110,8 @@ Automatisk test med Playwright og headless Chrome:
 - Sjekk alltid at konsollen er fri for feil, og at avgang og landing verkar på **alle fire** flyplassane (`__sim.setBase(id)`).
 - Sjekk at Stord–Bergen med autopilot i om lag 700 m og 75 % gass tek om lag 11–12 minutt.
 - Følg med på `renderer.info.render` (om lag 120 teiknekall og 250 000 trekantar er normalt).
+
+Etter endringar i fiendeflyet: køyr `__sim.run(2)` og `__sim.runBot(1)` saman i ei løkke med spelaren i rett linje i 900 m. Rettleiande: lett tek spelaren ned til om lag 45 % på 70 s, middels skyt han ned på om lag 60 s, vanskeleg på om lag 35 s. Boten skal aldri kome under om lag 120 m over terrenget når spelaren sirklar rundt Kattnakken.
 
 Etter endringar i fysikken: kontroller at Gladiatoren lettar ved om lag 130–140 km/t, og at ei mjuk innflyging (−1,5 m/s, ~145 km/t) gir godkjend landing.
 
