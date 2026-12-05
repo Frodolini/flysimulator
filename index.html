@@ -167,6 +167,7 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
       <span><kbd>C</kbd> <kbd>M</kbd> <kbd>R</kbd> <kbd>P</kbd></span><span>Kamera · lyd · ny start · pause</span>
     </div>
     <p class="small">Tips: full gass, vent til om lag 140 km/t, trekk lett i stikka. Ved landing: under 150 km/t inn mot banen, liten søkk, og kom ned mjukt. Spelkontroll og berøringsskjerm fungerer òg.</p>
+    <p class="small" id="mTilt" hidden><b>Nettbrett:</b> trykk <b>VIPP</b> nede til venstre for å styre ved å vippe. Vipp til sidene for å rulle, og vipp toppen mot deg for å dra nasa opp. Midtstillinga er slik du held brettet når du slår det på, og ved Ny start. Slå gjerne på rotasjonslåsen.</p>
     <p class="small" id="mTgt">Bombeblinken ligg vest for rullebana, på nordre halvdel. Kom lågt og rett inn, og slepp litt før blinken, for bomba held fram framover.</p>
     <p class="small"><b>Fiendeflyet:</b> det raude merket viser kvar det er. Kom deg bak det og skyt, eller sving krapt når det kjem mot deg. Skot som treff deg gir skade – på 0 % fell du ned. Stå i ro på bakken, så blir flyet reparert.</p>
     <p class="small"><b>Poeng:</b> avgang 100 · landing 50–300 (+100 for presis landing i første 400 m av banen) · heile oppdraget 500 · bombe 40–250 · ballong 50 · slepemål 150 · fiendefly 400. Krasj gir −200, og treff på slepeflyet gir −100. Ballongane heng rundt flyplassen; slepeflyet sirklar over han.</p>
@@ -196,6 +197,10 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
 #fire.on{background:var(--red)}
 #bomb{position:absolute;right:120px;bottom:204px;width:76px;height:56px;border-radius:10px;background:var(--panel);border:2px solid var(--brass);color:#fff;font:700 17px "Barlow Condensed";touch-action:none}
 #bomb:active{background:var(--red)}
+#tiltB{position:absolute;left:92px;bottom:84px;width:72px;height:52px;border-radius:10px;background:var(--panel);border:2px solid var(--brass);color:#fff;font:700 15px "Barlow Condensed"}
+#tiltB.on{background:var(--green);border-color:#8fd97a}
+.tilt #stk{display:none}
+.tilt #fire,.tilt #bomb{bottom:20px}
 .coarse #hud{top:0;bottom:auto}
 .coarse #goal{top:auto;bottom:272px}
 @media(max-width:620px){#goalTxt{display:none}#goalNext{margin-top:2px}}
@@ -203,6 +208,7 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
 <div id="touch">
   <div id="thr"><div id="thrK"></div></div>
   <button id="brk">BREMS</button>
+  <button id="tiltB" title="Styr ved å vippe nettbrettet">VIPP</button>
   <button id="fire">SKYT</button>
   <button id="bomb">BOMBE</button>
   <div id="stk"><div id="stkK"></div></div>
@@ -1040,7 +1046,7 @@ function reset() {
   S.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -hdg).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), TAIL_DOWN));
   camPos.copy(S.pos).add(tmp.set(-Math.sin(hdg) * 17, 4.5, Math.cos(hdg) * 17));
   S.thr = 0; S.onGround = true; S.crashed = false; S.flewFor = 0; S.maxAgl = 0; S.phase = 'takeoff'; S.toPending = false; S.toScored = false; S.engineOn = true; drawEng();
-  done = {}; renderTasks(); S.hp = 100; drawHp();
+  done = {}; renderTasks(); S.hp = 100; drawHp(); tilt.cal = true;
   $('crash').style.display = 'none'; clearGuns(); clearBombs(); clearFx(); clearBot(); settle();
 }
 function settle() {                     // legg hjula på bakken
@@ -1204,6 +1210,11 @@ function readInput(dt) {
   }
   if (touch.thr !== null) S.thr = touch.thr;
   pitch += touch.sy; roll += touch.sx;
+  if (tilt.on && tilt.got) {
+    const tr = tiltAxis(tilt.rawR - tilt.r0, TILT_R), tp = tiltAxis(Math.atan2(Math.sin(tilt.rawP - tilt.p0), Math.cos(tilt.rawP - tilt.p0)), TILT_P);
+    const k = Math.min(1, dt * 10); tilt.r += (tr - tilt.r) * k; tilt.p += (tp - tilt.p) * k;
+    roll += tilt.r; pitch += tilt.p;
+  }
   inp.pitch = THREE.MathUtils.clamp(pitch, -1, 1); inp.roll = THREE.MathUtils.clamp(roll, -1, 1); inp.yaw = THREE.MathUtils.clamp(yaw, -1, 1);
   inp.brake = !!(keys.KeyB || touch.brake || (gp && gp.buttons[0]?.pressed));
   inp.fire = !!(keys.Space || touch.fire || (gp && (gp.buttons[5]?.pressed || gp.buttons[1]?.pressed)));
@@ -1227,6 +1238,43 @@ $('bomb').addEventListener('pointerdown', e => { e.preventDefault(); dropBomb();
 const fireB = $('fire');
 fireB.addEventListener('pointerdown', () => { touch.fire = true; fireB.classList.add('on'); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) fireB.addEventListener(ev, () => { touch.fire = false; fireB.classList.remove('on'); });
+
+// Vipp: styr ved å vippe nettbrettet (rørslesensoren). Midtstillinga blir sett når vipp blir slått på, ved ny start og når skjermen roterer.
+// Vi reknar ut kva veg «opp» er i skjermen sine aksar, så det verkar likt på langs og på tvers, utan hopp ved loddrett.
+const tilt = { on: false, got: false, cal: true, listening: false, rawR: 0, rawP: 0, r0: 0, p0: 0, r: 0, p: 0 };
+const TILT_R = 28 * Math.PI / 180, TILT_P = 25 * Math.PI / 180, TILT_DZ = 2 * Math.PI / 180;
+const tiltAxis = (d, max) => { const a = Math.abs(d); return a < TILT_DZ ? 0 : Math.sign(d) * Math.min(1, (a - TILT_DZ) / (max - TILT_DZ)); };
+function screenAngle() {
+  const a = typeof window.orientation === 'number' ? window.orientation : screen.orientation ? screen.orientation.angle : 0;
+  return (((+a || 0) % 360) + 360) % 360 * Math.PI / 180;
+}
+function onTilt(e) {
+  if (e.beta == null || e.gamma == null) return;
+  const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
+  const ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b), uz = Math.cos(b) * Math.cos(g);   // «opp» i eininga sine aksar
+  const th = screenAngle(), sx = ux * Math.cos(th) - uy * Math.sin(th), sy = ux * Math.sin(th) + uy * Math.cos(th);
+  tilt.rawR = Math.asin(THREE.MathUtils.clamp(-sx, -1, 1));            // høgre kant ned → rull til høgre
+  tilt.rawP = Math.atan2(sy, uz);                                        // toppen mot deg → nasa opp
+  if (tilt.cal) { tilt.r0 = tilt.rawR; tilt.p0 = tilt.rawP; tilt.r = tilt.p = 0; tilt.cal = false; }
+  tilt.got = true;
+}
+function drawTilt() { const b = $('tiltB'); b.classList.toggle('on', tilt.on); b.textContent = tilt.on ? 'VIPP: PÅ' : 'VIPP'; document.documentElement.classList.toggle('tilt', tilt.on); }
+async function toggleTilt() {
+  if (tilt.on) { tilt.on = false; drawTilt(); showMsg('Vipp-styring er av', 1500); return; }
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {   // iPad/iPhone
+      const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') throw new Error(r);
+    }
+  } catch (e) { showMsg('Fekk ikkje lov til å bruke rørslesensoren<br><small style="font-size:.6em">Lukk fana, opne spelet på nytt og trykk «Tillat»</small>', 4500); return; }
+  if (!tilt.listening) { addEventListener('deviceorientation', onTilt); tilt.listening = true; }
+  tilt.on = true; tilt.cal = true; tilt.got = false; drawTilt();
+  showMsg('Vipp-styring er på<br><small style="font-size:.6em">Slik du held brettet no, er midtstillinga</small>', 3000);
+  setTimeout(() => { if (tilt.on && !tilt.got) { tilt.on = false; drawTilt(); showMsg(isSecureContext ? 'Fann ingen rørslesensor på denne eininga' : 'Vipp krev https (sikker tilkopling)', 3500); } }, 1500);
+}
+$('tiltB').addEventListener('click', toggleTilt);
+addEventListener('orientationchange', () => { tilt.cal = true; });
+if (screen.orientation) screen.orientation.addEventListener('change', () => { tilt.cal = true; });
+if (coarse) $('mTilt').hidden = false;
 
 /* ---------- Lyd ---------- */
 let ac = null, osc1, osc2, gain, lp, noiseBuf, boomBuf, soundOn = true;
@@ -1489,7 +1537,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 window.__sim = { S, inp, keys, get state() { return state; }, setPaused(v) { paused = v; }, run(n) { for (let i = 0; i < n && state === 'fly'; i++) step(DT); }, reset() { reset(); state = 'fly'; }, get score() { return score; }, tally, balloons, tow, sleeve, tug, bullets, get done() { return done; }, AIRPORTS, RUNWAYS, get base() { return BASE; }, setBase(id) { setBase(AIRPORTS.find(a => a.id === id)); reset(); camera.position.copy(camPos); updateTiles(0, true); }, groundAt, runwayAt, visited, tiles, renderer,
-  bot, enemy, ebullets, setBotLvl, spawnBot, runBot(n, dt = 1 / 60) { for (let i = 0; i < n; i++) updateBot(dt); } };
+  tilt, bot, enemy, ebullets, setBotLvl, spawnBot, runBot(n, dt = 1 / 60) { for (let i = 0; i < n; i++) updateBot(dt); } };
 }
 </script>
 </body>

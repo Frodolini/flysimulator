@@ -25,7 +25,7 @@ Neste store steg er fleirspelar på LAN med Node.js og WebSocket (sjå «Vegen v
 - **Ingen byggesteg.** Spelet skal køyre som statiske filer. Ingen npm-pakkar i klienten, ingen bundlar.
 - **Three.js** blir lasta via importmap frå `cdn.jsdelivr.net/npm/three@0.170.0`. Ikkje byt versjon utan grunn.
 - **Behald éi HTML-fil** så lenge det går an. Klientkode for fleirspelar kan gå i same fil.
-- **Mobil og berøringsskjerm skal fungere:** gass-spak, stikke og knappane i `#touch`. Test på 390 px breidd.
+- **Mobil og berøringsskjerm skal fungere:** gass-spak, stikke, vipp-styring og knappane i `#touch`. Test på 390 px breidd og på iPad.
 - **Ikkje legg inn personopplysningar**, til dømes heimeadresser eller koordinatar for der folk bur. Repoet kan bli offentleg.
 - **Kreditér Kartverket** (CC BY 4.0) når du brukar data derifrå.
 
@@ -77,6 +77,14 @@ Konstantar → Verda → Terreng → Scene → Flyet → Våpen → Øvingsbombe
 - Poeng: skote ned 400, krasja i terrenget medan spelaren er i lufta 200. Tel i `tally.fiende`. Ikkje ein del av oppdragslista.
 - Seinare på LAN: andre spelarar kan erstatte boten, men behald han for øving åleine.
 
+### Vipp-styring (nettbrett)
+
+- Knappen `#tiltB` («VIPP») i `#touch`. `toggleTilt()` ber om løyve med `DeviceOrientationEvent.requestPermission()` på iOS (må skje i eit klikk), og lyttar så på `deviceorientation`.
+- `onTilt` reknar om beta/gamma til «opp»-vektoren i skjermen sine aksar (brukar `window.orientation` eller `screen.orientation.angle`). Det gir lik styring på langs og på tvers, og ingen hopp når brettet passerer loddrett.
+- Midtstillinga (`tilt.r0`, `tilt.p0`) blir sett når vipp blir slått på, i `reset()` og når skjermen roterer. Fullt utslag ved 28° rull og 25° stamp, dødsone 2°. Verdiane blir lagde til `inp.roll`/`inp.pitch` i `readInput`.
+- Når vipp er på, får `<html>` klassen `tilt`: stikka blir gøymd, og SKYT/BOMBE flyttar ned.
+- **Krev sikker tilkopling (https).** På LAN over vanleg http vil iOS ikkje gi sensordata. Tenk på dette når fleirspelarserveren kjem (sjølvsignert sertifikat, Tailscale eller Cloudflare Tunnel).
+
 ### Spelstatus
 
 `state`: `'menu' | 'fly' | 'crashed'`, pluss `paused`. `reset()` set flyet tilbake og nullstiller oppdraget. Poenga varer heile økta.
@@ -87,7 +95,7 @@ Konstantar → Verda → Terreng → Scene → Flyet → Våpen → Øvingsbombe
 
 ### Testkrok
 
-`window.__sim` gir tilgang til `S`, `inp`, `run(n)` (køyrer n fysikksteg), `setPaused()`, `reset()`, `setBase(id)`, `base`, `AIRPORTS`, `RUNWAYS`, `groundAt`, `runwayAt`, `visited`, `tiles`, `renderer`, `score`, `tally`, `done`, skytemåla og fiendeflyet (`bot`, `enemy`, `ebullets`, `setBotLvl(n)`, `spawnBot()`, `runBot(n, dt)` som køyrer n steg av boten). **Ikkje fjern han.** Han blir brukt til automatiske testar.
+`window.__sim` gir tilgang til `tilt`, `S`, `inp`, `run(n)` (køyrer n fysikksteg), `setPaused()`, `reset()`, `setBase(id)`, `base`, `AIRPORTS`, `RUNWAYS`, `groundAt`, `runwayAt`, `visited`, `tiles`, `renderer`, `score`, `tally`, `done`, skytemåla og fiendeflyet (`bot`, `enemy`, `ebullets`, `setBotLvl(n)`, `spawnBot()`, `runBot(n, dt)` som køyrer n steg av boten). **Ikkje fjern han.** Han blir brukt til automatiske testar.
 
 ## Køyring og testing
 

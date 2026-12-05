@@ -41,6 +41,8 @@ python3 -m http.server 8000
 
 Spelkontroll og berøringsskjerm fungerer òg.
 
+**Vipp-styring på iPad og mobil:** trykk **VIPP** nede til venstre og trykk «Tillat». Vipp til sidene for å rulle, og vipp toppen mot deg for å dra nasa opp. Midtstillinga er slik du held brettet når du slår det på, og ved Ny start. Slå gjerne på rotasjonslåsen. Vipp krev https, så det verkar på GitHub Pages.
+
 ## Oppdrag og poeng
 
 Ta av, treff bombeblinken ved banen, skyt ned ein ballong og slepemålet bak slepeflyet, og land trygt til slutt. Måla ligg alltid ved startflyplassen.
