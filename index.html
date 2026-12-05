@@ -27,7 +27,8 @@ html,body{margin:0;height:100%;background:#0d0f0d;color:var(--ink);font:15px/1.4
 #bar button{font:600 15px "Barlow Condensed";color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer;white-space:nowrap}
 #bar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #bar button.off{background:rgba(232,37,26,.55)}
-@media(max-width:620px){#bar .tag,#bCam span,#bEng span,#bNames{display:none}#bar h1{font-size:18px}#bar button{padding:0 9px}}
+@media(max-width:620px){#bar .tag,#bCam span,#bEng span,#bBot span,#bNames{display:none}#bar h1{font-size:18px}#bar button{padding:0 9px}}
+@media(max-width:430px){#bar{gap:6px;padding:0 8px}#bar h1{font-size:16px}#bar button{padding:0 7px;font-size:14px}}
 #game{position:absolute;top:52px;left:0;right:0;bottom:0}
 #game canvas{display:block;width:100%;height:100%}
 </style>
@@ -35,6 +36,7 @@ html,body{margin:0;height:100%;background:#0d0f0d;color:var(--ink);font:15px/1.4
   <h1 id="ttl">Flysimulator · Vestlandet</h1><span class="tag">PROTOTYPE</span><span class="sp"></span>
   <button id="bCam" title="Byt kamera (C)">Kamera<span>: Jakt</span></button>
   <button id="bEng" title="Slå motoren av/på (E)">Motor<span>: på</span></button>
+  <button id="bBot" title="Fiendefly: av, lett, middels, vanskeleg (F)">Fiende<span>: lett</span></button>
   <button id="bNames" title="Stadnamn av/på (N)">Namn</button>
   <button id="bSnd" title="Lyd av/på (M)">Lyd</button>
   <button id="bRst" title="Start på nytt (R)">Ny start</button>
@@ -88,11 +90,23 @@ html,body{margin:0;height:100%;background:#0d0f0d;color:var(--ink);font:15px/1.4
 .lbl.flyplass{font-size:14px;color:#ffe08a;background:rgba(18,20,18,.72);border:1px solid var(--brass);border-radius:4px;padding:1px 7px;text-shadow:none}
 #tmark{position:absolute;left:0;top:0;transform:translate(-50%,-14px);display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font:600 12px "Barlow Condensed";color:#ffe08a;text-shadow:0 1px 3px #000;white-space:nowrap}
 #tmark::before{content:"";width:18px;height:18px;border:2px solid var(--brass);transform:rotate(45deg)}
+#emark{position:absolute;left:0;top:0;transform:translate(-50%,-14px);display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font:700 13px "Barlow Condensed";color:#ffb3a8;text-shadow:0 1px 3px #000;white-space:nowrap}
+#emark::before{content:"";width:20px;height:20px;border:2px solid #ff5a46;border-radius:3px;box-shadow:0 0 6px rgba(255,90,70,.6)}
+#hp{min-width:118px;background:var(--panel);border:2px solid var(--brass);border-radius:10px;padding:6px 12px;text-align:right}
+#hp[hidden]{display:none}
+#hp small{display:block;font:600 11px "Barlow Condensed";color:#d9cfa8;text-transform:uppercase;letter-spacing:.5px}
+#hp b{display:block;font:700 22px/1.05 "Barlow Condensed";font-variant-numeric:tabular-nums;color:#fff}
+#hp.low b{color:#ff8a7a}
+.hpbar{height:7px;border-radius:4px;background:#3a3a33;margin-top:4px;overflow:hidden}
+.hpbar i{display:block;height:100%;width:100%;background:#5fbf4a;transition:width .2s}
+#hp.low .hpbar i{background:var(--red)}
+@media(max-width:620px){#hp{min-width:92px;padding:4px 9px}#hp b{font-size:17px}}
 </style>
 <div id="game">
   <div id="goal"><b>Oppdrag:</b> <span id="goalTxt">Ta av frå Fornebu, treff bombeblinken, skyt ned ein ballong og slepemålet – og land trygt på rullebana til slutt.</span><span id="goalNext"></span><button id="navLine" type="button" title="Byt mål (T)"></button></div>
   <div id="side">
     <div id="score"><small>Poeng</small><b id="scVal">0</b><span id="scBest">Rekord 0</span></div>
+    <div id="hp" hidden><small>Flyet</small><b id="hpVal">100 %</b><div class="hpbar"><i id="hpBar"></i></div></div>
     <ul id="tasks" aria-label="Delar av oppdraget"></ul>
     <div id="pts" aria-live="polite"></div>
   </div>
@@ -101,6 +115,7 @@ html,body{margin:0;height:100%;background:#0d0f0d;color:var(--ink);font:15px/1.4
   <div id="labels" aria-hidden="true"></div>
   <div id="tmark" aria-hidden="true"></div>
   <div id="nmark" aria-hidden="true"></div>
+  <div id="emark" aria-hidden="true"></div>
   <div id="hud">
     <div class="ins"><small>Fart</small><b id="hSpd">0</b><i>km/t</i></div>
     <div class="ins"><small>Høgd</small><b id="hAlt">0</b><i>m o. bakken</i></div>
@@ -126,12 +141,17 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
 .go:disabled{opacity:.6;cursor:wait}
 .maps button.on{border-color:var(--green);background:#e6f1e2;color:var(--green2)}
 .maps button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.maps.lvl{grid-template-columns:repeat(4,1fr);margin-top:4px}
+.maps.lvl button{font-size:15px;min-height:40px;padding:0 2px}
+.lvlH{margin:10px 0 0;font:700 15px "Barlow Condensed";color:#3a382f}
 </style>
 <div class="ovl" id="menu">
   <div class="card">
     <h2 id="mH2">Vestlandet – frå Bergen til Sola</h2>
     <div class="maps" role="group" aria-label="Vel startflyplass"><button data-ap="sorstokken">Sørstokken · Stord</button><button data-ap="bergen">Flesland · Bergen</button><button data-ap="haugesund">Karmøy · Haugesund</button><button data-ap="stavanger">Sola · Stavanger</button></div>
     <p id="mIntro">Du sit i ein Gloster Gladiator. Vel startflyplass. Kartet dekkjer kysten frå Bergen til Sandnes i ekte storleik, laga frå Kartverket sine høgdedata: Stord–Bergen tek om lag ti minutt, Stord–Sola nesten tjue. Oppdraget: ta av, treff bombeblinken ved banen, skyt ned ein øvingsballong og slepemålet bak det gule slepeflyet – og land trygt til slutt. Landar du på ein annan flyplass, får du langturpoeng.</p>
+    <p class="lvlH">Fiendefly (F) – dukkar opp når du er i lufta</p>
+    <div class="maps lvl" role="group" aria-label="Fiendefly"><button data-lvl="0">Av</button><button data-lvl="1">Lett</button><button data-lvl="2">Middels</button><button data-lvl="3">Vanskeleg</button></div>
     <div class="keys">
       <span><kbd>W</kbd> <kbd>S</kbd></span><span>Meir / mindre gass</span>
       <span><kbd>↓</kbd> <kbd>↑</kbd></span><span>Nase opp / ned (som ein stikke: trekk mot deg)</span>
@@ -141,13 +161,15 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
       <span><kbd>Mellomrom</kbd></span><span>Skyt med dei fire maskingeværa (hald inne)</span>
       <span><kbd>V</kbd></span><span>Slepp øvingsbombe (6 om bord, blir fylte opp når du står i ro på bakken)</span>
       <span><kbd>E</kbd></span><span>Slå motoren av / på</span>
+      <span><kbd>F</kbd></span><span>Fiendefly: av / lett / middels / vanskeleg</span>
       <span><kbd>N</kbd></span><span>Stadnamn av / på</span>
       <span><kbd>T</kbd></span><span>Byt navigasjonsmål (flyplass)</span>
       <span><kbd>C</kbd> <kbd>M</kbd> <kbd>R</kbd> <kbd>P</kbd></span><span>Kamera · lyd · ny start · pause</span>
     </div>
     <p class="small">Tips: full gass, vent til om lag 140 km/t, trekk lett i stikka. Ved landing: under 150 km/t inn mot banen, liten søkk, og kom ned mjukt. Spelkontroll og berøringsskjerm fungerer òg.</p>
     <p class="small" id="mTgt">Bombeblinken ligg vest for rullebana, på nordre halvdel. Kom lågt og rett inn, og slepp litt før blinken, for bomba held fram framover.</p>
-    <p class="small"><b>Poeng:</b> avgang 100 · landing 50–300 (+100 for presis landing i første 400 m av banen) · heile oppdraget 500 · bombe 40–250 · ballong 50 · slepemål 150. Krasj gir −200, og treff på slepeflyet gir −100. Ballongane heng rundt flyplassen; slepeflyet sirklar over han.</p>
+    <p class="small"><b>Fiendeflyet:</b> det raude merket viser kvar det er. Kom deg bak det og skyt, eller sving krapt når det kjem mot deg. Skot som treff deg gir skade – på 0 % fell du ned. Stå i ro på bakken, så blir flyet reparert.</p>
+    <p class="small"><b>Poeng:</b> avgang 100 · landing 50–300 (+100 for presis landing i første 400 m av banen) · heile oppdraget 500 · bombe 40–250 · ballong 50 · slepemål 150 · fiendefly 400. Krasj gir −200, og treff på slepeflyet gir −100. Ballongane heng rundt flyplassen; slepeflyet sirklar over han.</p>
     <button class="go" id="bGo" disabled>Lastar kart …</button>
   </div>
 </div>
@@ -628,7 +650,7 @@ function updateBombs(dt) {
 /* ---------- Poeng ---------- */
 let score = 0, best = 0, bumpT = 0;
 const visited = {};
-const tally = { avgang: 0, landing: 0, bombe: 0, skyt: 0, krasj: 0 };
+const tally = { avgang: 0, landing: 0, bombe: 0, skyt: 0, fiende: 0, krasj: 0 };
 try { best = +localStorage.getItem('fornebu1940_rekord') || 0; } catch (e) { }
 function drawScore() { $('scVal').textContent = score.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' '); $('scBest').textContent = 'Rekord ' + best.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' '); }
 function addPts(n, label) {
@@ -641,7 +663,7 @@ function addPts(n, label) {
   setTimeout(() => el.remove(), 2500);
 }
 function summary() {
-  return `Økta: ${score.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' ')} poeng (rekord ${best.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' ')}) · avgangar ${tally.avgang} · landingar ${tally.landing} · bombetreff ${tally.bombe} · skytetreff ${tally.skyt} · krasj ${tally.krasj}`;
+  return `Økta: ${score.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' ')} poeng (rekord ${best.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' ')}) · avgangar ${tally.avgang} · landingar ${tally.landing} · bombetreff ${tally.bombe} · skytetreff ${tally.skyt} · fiendefly ${tally.fiende} · krasj ${tally.krasj}`;
 }
 drawScore();
 
@@ -739,6 +761,204 @@ function updateTargets(dt, live, now) {
   }
 }
 
+/* ---------- Fiendefly (bot) ---------- */
+// Eitt fiendefly som jagar spelaren. Enkel kinematikk: fart og retning, avgrensa svingrate,
+// held avstand til terrenget. Modus: 'attack' (jagar og skyt), 'break' (bryt av når det kjem for nær),
+// 'evade' (vrir seg unna når spelaren sit bak det), 'patrol' (sirklar når spelaren står på bakken).
+const BOT_LVL = [null,
+  { name: 'Lett', v: 100, turn: .34, cone: .03, range: 450, spread: .013, hitR: 3.6, dmg: 5, hp: 6, lead: .9, evade: 0 },
+  { name: 'Middels', v: 108, turn: .48, cone: .035, range: 550, spread: .015, hitR: 3.8, dmg: 6, hp: 10, lead: .95, evade: .35 },
+  { name: 'Vanskeleg', v: 116, turn: .62, cone: .04, range: 650, spread: .008, hitR: 4.3, dmg: 7, hp: 14, lead: 1, evade: .7 }];
+// Gladiatoren flyg om lag 90–98 m/s vassrett. Fiendeflyet er litt raskare, og får ekstra fart når det ligg langt bak.
+const bot = { lvl: 1, alive: false, down: false, pos: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1), v: 80, hp: 0,
+  mode: 'attack', modeT: 0, side: 1, hdg: 0, bank: 0, wait: 6, fireT: 0, burst: 0, gunT: 0, smokeT: 0, fall: new THREE.Vector3() };
+try { const s = localStorage.getItem('flysim_fiende'); if (s !== null) bot.lvl = THREE.MathUtils.clamp(Math.round(+s) || 0, 0, 3); } catch (e) { }
+function makeEnemy() {
+  const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: '#5f6b55', roughness: .6, metalness: .2 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#232523', roughness: .7 }), yel = new THREE.MeshStandardMaterial({ color: '#d9b400', roughness: .6 });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  const fus = new THREE.CylinderGeometry(.3, .62, 8.2, 12); fus.rotateX(Math.PI / 2); add(fus, body, 0, 0, .3);
+  const nose = new THREE.ConeGeometry(.5, 1, 12); nose.rotateX(-Math.PI / 2); add(nose, yel, 0, 0, -4.3);
+  add(new THREE.BoxGeometry(9.9, .14, 1.7), body, 0, -.45, -.9);                     // lågvenge
+  add(new THREE.BoxGeometry(3.2, .08, .9), body, 0, .25, 3.9);
+  add(new THREE.BoxGeometry(.08, 1.3, 1), body, 0, .8, 4);
+  add(new THREE.BoxGeometry(.55, .42, 1.4), dark, 0, .55, -.7);
+  const w = new THREE.MeshBasicMaterial({ color: '#f2f2ee' }), k = new THREE.MeshBasicMaterial({ color: '#111' });
+  for (const x of [-3.5, 3.5]) {                                                         // kross på vengene
+    add(new THREE.BoxGeometry(1.15, .02, .4), w, x, -.37, -.9); add(new THREE.BoxGeometry(.4, .02, 1.15), w, x, -.37, -.9);
+    add(new THREE.BoxGeometry(.95, .03, .22), k, x, -.36, -.9); add(new THREE.BoxGeometry(.22, .03, .95), k, x, -.36, -.9);
+  }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), new THREE.MeshBasicMaterial({ color: '#222', transparent: true, opacity: .3, depthWrite: false }));
+  disc.position.z = -4.85; g.add(disc);
+  g.visible = false; return g;
+}
+const enemy = makeEnemy(); scene.add(enemy);
+const ebMat = new THREE.MeshBasicMaterial({ color: '#ff6a3a' }), ebullets = [];
+for (let i = 0; i < 60; i++) { const m = new THREE.Mesh(bulletGeo, ebMat); m.visible = false; scene.add(m); ebullets.push({ m, v: new THREE.Vector3(), life: 0 }); }
+let ebI = 0;
+const bW = new THREE.Vector3(), bT = new THREE.Vector3(), bL = new THREE.Vector3(), bR = new THREE.Vector3(), bU = new THREE.Vector3(),
+  bB = new THREE.Vector3(), bP = new THREE.Vector3(), bM = new THREE.Matrix4(), eb0 = new THREE.Vector3();
+const BOT_IN = 4000;                                     // hald deg så langt innanfor kartkanten
+
+function clearBot() {
+  bot.alive = false; bot.down = false; enemy.visible = false; bot.wait = 6;
+  for (const b of ebullets) { b.life = 0; b.m.visible = false; }
+}
+function drawHp() {
+  const el = $('hp'), hp = Math.round(S.hp);
+  el.hidden = !bot.lvl; $('hpVal').textContent = hp + ' %'; $('hpBar').style.width = hp + '%'; el.classList.toggle('low', hp < 45);
+}
+function drawBot() {
+  $('bBot').innerHTML = `Fiende<span>: ${bot.lvl ? BOT_LVL[bot.lvl].name.toLowerCase() : 'av'}</span>`;
+  for (const b of document.querySelectorAll('.maps.lvl button')) b.classList.toggle('on', +b.dataset.lvl === bot.lvl);
+  drawHp();
+}
+function setBotLvl(n) {
+  bot.lvl = n; try { localStorage.setItem('flysim_fiende', n); } catch (e) { }
+  if (!n) clearBot();
+  else if (bot.alive && !bot.down) bot.hp = Math.min(bot.hp, BOT_LVL[n].hp);
+  else bot.wait = Math.min(bot.wait, 4);
+  drawBot();
+}
+function spawnBot() {
+  const L = BOT_LVL[bot.lvl], fh = Math.atan2(S.vel.x, -S.vel.z), a = fh + (Math.random() - .5) * 1.2, r = 3200 + Math.random() * 800;
+  const xMax = WORLD.x0 + (NX - 1) * CELL - BOT_IN, zMax = WORLD.z0 + (NZ - 1) * CELL - BOT_IN;
+  const x = THREE.MathUtils.clamp(S.pos.x + Math.sin(a) * r, WORLD.x0 + BOT_IN, xMax), z = THREE.MathUtils.clamp(S.pos.z - Math.cos(a) * r, WORLD.z0 + BOT_IN, zMax);
+  bot.pos.set(x, Math.max(S.pos.y + 150 + Math.random() * 250, Math.max(groundAt(x, z), 0) + 300), z);
+  bot.d.set(S.pos.x - x, 0, S.pos.z - z).normalize(); bot.v = L.v; bot.hp = L.hp;
+  Object.assign(bot, { alive: true, down: false, mode: 'attack', modeT: 0, hdg: Math.atan2(bot.d.x, -bot.d.z), bank: 0, burst: 0, fireT: 2 });
+  enemy.visible = true; enemy.position.copy(bot.pos);
+  showMsg('Fiendefly i lufta!<br><small style="font-size:.6em">Sjå etter det raude merket</small>', 3000);
+}
+function botFire(L) {
+  const b = ebullets[ebI++ % ebullets.length];
+  b.m.position.copy(bot.pos).addScaledVector(bR, ebI % 2 ? 1.8 : -1.8).addScaledVector(bot.d, 3);
+  bP.copy(bot.d).add(rnd.set(rr(), rr(), rr()).multiplyScalar(L.spread)).normalize();
+  b.v.copy(bot.d).multiplyScalar(bot.v).addScaledVector(bP, 800); b.life = 2; b.m.visible = true;
+  const dd = bot.pos.distanceTo(S.pos); if (dd < 1500) gunSound(.06 * (1 - dd / 1500));
+}
+function hurtPlayer(n, p) {
+  S.hp = Math.max(0, S.hp - n); puff(p, '#ffd36a', .4); hitSound(); shake = Math.max(shake, .35); drawHp();
+  if (S.hp <= 0) crash('Du vart skoten ned av fiendeflyet. Kom deg bak han, eller sving krapt når han kjem mot deg.');
+}
+function botBoom(p, big) {
+  for (let i = 0; i < (big ? 18 : 12); i++) spawnFx(p, rnd.set(rr(), Math.random(), rr()).normalize().multiplyScalar(6 + Math.random() * 12), ['#fff1a8', '#ffc04a', '#ff7a1a', '#e0401a'][i % 4], .5 + Math.random() * .5, 2, 9, .95, 2);
+  const dd = p.distanceTo(S.pos); boomSound(.5 * Math.max(.15, 1 - dd / 3000));
+}
+function botDown(shot) {
+  bot.down = true; bot.fall.copy(bot.d).multiplyScalar(bot.v); bot.burst = 0;
+  if (shot) { tally.fiende++; addPts(400, 'Fiendefly skote ned'); showMsg('Fiendeflyet er skote ned!', 3000); }
+  botBoom(bot.pos, false);
+}
+function botGround(credit) {                             // fiendeflyet treff bakken eller sjøen
+  const gh = groundAt(bot.pos.x, bot.pos.z); bot.pos.y = Math.max(gh, 0);
+  if (gh < 0) for (let i = 0; i < 14; i++) spawnFx(bot.pos, rnd.set(rr(4), 8 + Math.random() * 14, rr(4)), i % 2 ? '#ffffff' : '#d4e2e9', 1.3, 1.2, 6, .85, .9);
+  else botBoom(bot.pos, true);
+  if (credit) { tally.fiende++; addPts(200, 'Fienden krasja'); showMsg('Fiendeflyet krasja i terrenget!', 3000); }
+  bot.alive = false; bot.down = false; enemy.visible = false; bot.wait = 20;
+}
+function updateEBullets(dt) {
+  const L = BOT_LVL[bot.lvl];
+  for (const b of ebullets) {
+    if (b.life <= 0) continue;
+    eb0.copy(b.m.position); b.life -= dt; b.v.y -= G * dt; b.m.position.addScaledVector(b.v, dt);
+    b.m.quaternion.setFromUnitVectors(FWD, tmpB.copy(b.v).normalize());
+    const p = b.m.position, gh = groundAt(p.x, p.z);
+    if (p.y < Math.max(gh, 0)) { p.y = Math.max(gh, 0); puff(p, gh < 0 ? '#e8eef2' : '#8a7356'); b.life = 0; }
+    else if (L && state === 'fly' && segHit(eb0, p, S.pos, L.hitR)) { b.life = 0; hurtPlayer(L.dmg, p); }
+    if (b.life <= 0) b.m.visible = false;
+  }
+}
+function updateBot(dt) {
+  updateEBullets(dt);
+  const fly = state === 'fly', agl = S.pos.y - Math.max(groundAt(S.pos.x, S.pos.z), 0);
+  if (fly && S.onGround && S.vel.length() < 1 && S.hp < 100) { S.hp = 100; drawHp(); showMsg('Flyet er reparert', 1800); }
+  if (fly && S.hp < 45 && !S.onGround && (bot.smokeT -= dt) <= 0) {          // skadd fly rykjer
+    bot.smokeT = S.hp < 20 ? .05 : .1; spawnFx(tmpB.copy(S.pos).addScaledVector(Z, -1.5), rnd.set(rr(), 1.5, rr()), S.hp < 20 ? '#2e2b29' : '#5a5550', 1.4, .6, 4, .4, .6);
+  }
+  if (!bot.lvl) return;
+  if (!bot.alive) { if (fly && !S.onGround && agl > 150 && (bot.wait -= dt) <= 0) spawnBot(); return; }
+  if (bot.down) {                                        // fell ned i røyk og flammar
+    bot.fall.y -= G * dt; bot.fall.multiplyScalar(1 - .1 * dt); bot.pos.addScaledVector(bot.fall, dt);
+    enemy.position.copy(bot.pos); enemy.rotateZ(3 * dt); enemy.rotateX(-.4 * dt);
+    if ((bot.smokeT -= dt) <= 0) { bot.smokeT = .05; spawnFx(bot.pos, rnd.set(rr(), 2, rr()), Math.random() < .3 ? '#ff7a1a' : '#2e2b29', 2, 1.5, 8, .7, .4); }
+    if (bot.pos.y <= Math.max(groundAt(bot.pos.x, bot.pos.z), 0)) botGround(false);
+    return;
+  }
+  const L = BOT_LVL[bot.lvl], toP = bT.subVectors(S.pos, bot.pos), dist = toP.length(), hunt = fly && !S.onGround;
+  // Kvar vil fiendeflyet?
+  if (!hunt) {
+    bot.mode = 'patrol'; bot.burst = 0;
+    const a = Math.atan2(bot.pos.z - S.pos.z, bot.pos.x - S.pos.x) + .5;
+    bW.set(S.pos.x + Math.cos(a) * 1200, Math.max(S.pos.y, 0) + 500, S.pos.z + Math.sin(a) * 1200).sub(bot.pos).normalize();
+  } else {
+    if (bot.mode === 'patrol') bot.mode = 'attack';
+    if (bot.mode !== 'attack' && (bot.modeT -= dt) <= 0) bot.mode = 'attack';
+    const ahead = bot.d.dot(toP) / Math.max(dist, 1);
+    if (bot.mode === 'attack') {
+      if (dist < 160 && ahead > 0) { bot.mode = 'break'; bot.modeT = 3 + Math.random() * 2; bot.side = Math.random() < .5 ? -1 : 1; bot.burst = 0; }
+      else if (ahead < -.4 && dist < 800 && Math.random() < L.evade * dt) { bot.mode = 'evade'; bot.modeT = 2 + Math.random() * 1.5; bot.side = Math.random() < .5 ? -1 : 1; }
+    }
+    bL.copy(S.pos).addScaledVector(S.vel, dist / (800 + bot.v) * L.lead).sub(bot.pos).normalize();
+    if (bot.mode === 'attack') bW.copy(bL);
+    else {
+      bR.set(-bot.d.z, 0, bot.d.x).normalize().multiplyScalar(bot.side);
+      bW.copy(bot.d).addScaledVector(bR, 1.5); bW.y += bot.mode === 'break' ? .5 : -.25; bW.normalize();
+    }
+  }
+  // Kartkanten
+  const xMax = WORLD.x0 + (NX - 1) * CELL - BOT_IN, zMax = WORLD.z0 + (NZ - 1) * CELL - BOT_IN;
+  if (bot.pos.x < WORLD.x0 + BOT_IN || bot.pos.x > xMax || bot.pos.z < WORLD.z0 + BOT_IN || bot.pos.z > zMax) {
+    bW.add(bP.set((WORLD.x0 + xMax + BOT_IN) / 2 - bot.pos.x, 0, (WORLD.z0 + zMax + BOT_IN) / 2 - bot.pos.z).normalize().multiplyScalar(1.5)).normalize();
+  }
+  // Terrenget: sjå framover og trekk opp i tide
+  let need = 0;
+  for (const t of [1, 2.5, 4, 6]) {
+    bP.copy(bot.pos).addScaledVector(bot.d, bot.v * t);
+    need = Math.max(need, (Math.max(groundAt(bP.x, bP.z), 0) + 140 - bP.y) / (bot.v * t));
+  }
+  const avoid = need > 0;
+  if (avoid) { bW.y = Math.max(bW.y, Math.min(.8, need * 2 + .1)); bW.normalize(); }
+  if (bot.pos.y < Math.max(groundAt(bot.pos.x, bot.pos.z), 0) + 60) bW.set(bot.d.x, 1.2, bot.d.z).normalize();
+  if (bW.y < -.5) { bW.y = -.5; bW.normalize(); }
+  // Sving mot ønskt retning med avgrensa rate
+  const ang = bot.d.angleTo(bW), mx = L.turn * dt * (avoid ? 1.7 : 1);
+  if (ang > 1e-5) bot.d.lerp(bW, Math.min(1, mx / ang)).normalize();
+  const vT = L.v * (hunt && bot.mode === 'attack' && dist > 700 ? 1.2 : 1) - 25 * bot.d.y;
+  bot.v += (vT - bot.v) * Math.min(1, dt * .5);
+  bot.pos.addScaledVector(bot.d, bot.v * dt);
+  // Krengning ut frå svingen, og orientering (nasa er −Z)
+  const h = Math.atan2(bot.d.x, -bot.d.z), dh = Math.atan2(Math.sin(h - bot.hdg), Math.cos(h - bot.hdg)); bot.hdg = h;
+  const bankT = THREE.MathUtils.clamp(Math.atan(bot.v * dh / Math.max(dt, 1e-3) / G), -1.3, 1.3);
+  bot.bank += (bankT - bot.bank) * Math.min(1, dt * 3);
+  bR.crossVectors(bot.d, UP).normalize(); bU.crossVectors(bR, bot.d);
+  bU.multiplyScalar(Math.cos(bot.bank)).addScaledVector(bR, Math.sin(bot.bank)); bR.crossVectors(bot.d, bU).normalize();
+  bM.makeBasis(bR, bU, bB.copy(bot.d).negate()); enemy.quaternion.setFromRotationMatrix(bM); enemy.position.copy(bot.pos);
+  // Skyt i salvar når spelaren er framfor
+  bot.fireT -= dt;
+  if (hunt && bot.mode === 'attack' && bot.burst <= 0 && bot.fireT <= 0 && dist < L.range && bot.d.angleTo(bL) < L.cone) { bot.burst = 1.1 + Math.random() * .6; bot.gunT = 0; }
+  if (bot.burst > 0) {
+    bot.burst -= dt; if (bot.burst <= 0) bot.fireT = .8 + Math.random();
+    if ((bot.gunT -= dt) <= 0) { bot.gunT = 1 / 12; botFire(L); }
+  }
+  // Treff frå spelaren, kollisjon og terreng
+  for (const k of bullets) {
+    if (k.life <= 0) continue;
+    eb0.copy(k.m.position).addScaledVector(k.v, -dt);
+    if (segHit(eb0, k.m.position, bot.pos, 5.5)) {
+      k.life = 0; k.m.visible = false; puff(k.m.position, '#ffd36a', .5); hitSound(.5);
+      if (--bot.hp <= 0) { botDown(true); break; }
+    }
+  }
+  if (bot.down) return;
+  if (bot.hp <= L.hp / 2 && (bot.smokeT -= dt) <= 0) { bot.smokeT = .08; spawnFx(bot.pos, rnd.set(rr(), 1.5, rr()), '#3a3633', 1.5, 1, 5, .5, .6); }
+  if (fly && dist < 7) { botDown(false); crash('Du kolliderte med fiendeflyet.'); return; }
+  if (bot.pos.y <= Math.max(groundAt(bot.pos.x, bot.pos.z), 0) + 1) botGround(hunt);
+}
+for (const b of document.querySelectorAll('.maps.lvl button')) b.addEventListener('click', () => setBotLvl(+b.dataset.lvl));
+$('bBot').addEventListener('click', () => { setBotLvl((bot.lvl + 1) % 4); showMsg('Fiendefly: ' + (bot.lvl ? BOT_LVL[bot.lvl].name.toLowerCase() : 'av'), 1500); });
+addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat) $('bBot').click(); });
+
 /* ---------- Krasj: eksplosjon, røyk og vrakdelar ---------- */
 const fxGeo = new THREE.IcosahedronGeometry(1, 1), fx = [], debris = [], UP = new THREE.Vector3(0, 1, 0);
 for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(fxGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.visible = false; scene.add(m); fx.push({ m, v: new THREE.Vector3(), life: 0, max: 1, s0: 1, s1: 1, a: 1, drag: 1 }); }
@@ -809,7 +1029,7 @@ function updateFx(dt) {
 
 /* ---------- Tilstand ---------- */
 const S = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), quat: new THREE.Quaternion(), w: new THREE.Vector3(),
-  thr: 0, onGround: true, crashed: false, flewFor: 0, maxAgl: 0, phase: 'takeoff', stalled: false };
+  thr: 0, onGround: true, crashed: false, flewFor: 0, maxAgl: 0, phase: 'takeoff', stalled: false, hp: 100 };
 const inp = { pitch: 0, roll: 0, yaw: 0, brake: false, fire: false, kPitch: 0, kRoll: 0 };
 let state = 'menu', camMode = 0, paused = false;
 const CAMS = ['Jakt', 'Cockpit', 'Tårn'];
@@ -820,8 +1040,8 @@ function reset() {
   S.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -hdg).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), TAIL_DOWN));
   camPos.copy(S.pos).add(tmp.set(-Math.sin(hdg) * 17, 4.5, Math.cos(hdg) * 17));
   S.thr = 0; S.onGround = true; S.crashed = false; S.flewFor = 0; S.maxAgl = 0; S.phase = 'takeoff'; S.toPending = false; S.toScored = false; S.engineOn = true; drawEng();
-  done = {}; renderTasks();
-  $('crash').style.display = 'none'; clearGuns(); clearBombs(); clearFx(); settle();
+  done = {}; renderTasks(); S.hp = 100; drawHp();
+  $('crash').style.display = 'none'; clearGuns(); clearBombs(); clearFx(); clearBot(); settle();
 }
 function settle() {                     // legg hjula på bakken
   const wp = WHEEL.clone().applyQuaternion(S.quat).add(S.pos);
@@ -1027,10 +1247,10 @@ function sound(thr, spd) {
   osc1.frequency.setTargetAtTime(f, t, .1); osc2.frequency.setTargetAtTime(f * 1.505, t, .1);
   gain.gain.setTargetAtTime(soundOn && S.engineOn && state === 'fly' && !paused ? .035 + thr * .07 : 0, t, .1);
 }
-function gunSound() {
+function gunSound(vol = .09) {
   if (!ac || !soundOn || !noiseBuf) return; const t = ac.currentTime;
   const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = noiseBuf;
-  g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + .07);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .07);
   src.connect(g); g.connect(ac.destination); src.start(t); src.stop(t + .08);
 }
 function popSound() {
@@ -1038,6 +1258,19 @@ function popSound() {
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = noiseBuf;
   f.type = 'bandpass'; f.frequency.value = 1400; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .25);
   src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t); src.stop(t + .3);
+}
+function hitSound(vol = 1) {                          // treff: kort, tungt dunk
+  if (!ac || !soundOn || !noiseBuf) return; const t = ac.currentTime;
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = noiseBuf; src.playbackRate.value = .6;
+  f.type = 'lowpass'; f.frequency.value = 900; g.gain.setValueAtTime(.25 * vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .12);
+  src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t); src.stop(t + .15);
+}
+function boomSound(vol) {                             // eksplosjon på avstand (motorlyden held fram)
+  if (!ac || !soundOn || !boomBuf) return; const t = ac.currentTime;
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = boomBuf;
+  f.type = 'lowpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(120, t + 1.4);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + 1.4);
+  src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t); src.stop(t + 1.45);
 }
 function crackle() {
   if (!ac || !soundOn || !noiseBuf) return; const t = ac.currentTime;
@@ -1153,6 +1386,20 @@ function navInfo() {
   const min = d / Math.max(S.vel.length(), 85) / 60;
   return { a, d, brg, min };
 }
+const eP = new THREE.Vector3();
+function updateEnemyMarker() {
+  const el = $('emark');
+  if (state !== 'fly' || !bot.alive || bot.down) { el.style.display = 'none'; return; }
+  eP.copy(bot.pos).project(camera);
+  let x = eP.x, y = eP.y; const behind = eP.z > 1;
+  if (behind) { x = -x; y = -y; if (Math.hypot(x, y) < .01) y = -1; }
+  const m = Math.max(Math.abs(x) / .9, Math.abs(y) / .8);
+  if (behind || m > 1) { x /= m; y /= m; }
+  const d = S.pos.distanceTo(bot.pos);
+  el.textContent = 'Fiende · ' + (d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km');
+  const W = host.clientWidth, px = THREE.MathUtils.clamp((x + 1) / 2 * W, 50, W - 50);            // teksten skal ikkje gå ut over kanten
+  el.style.display = 'flex'; el.style.left = px + 'px'; el.style.top = ((1 - y) / 2 * host.clientHeight) + 'px';
+}
 const nP = new THREE.Vector3();
 function updateNavMarker() {
   const el = $('nmark'), n = navInfo();
@@ -1215,7 +1462,7 @@ function updateLabels(dt) {
 }
 
 /* ---------- Hovudløkke ---------- */
-setBase(BASE); reset(); resize(); camera.position.copy(camPos); updateTiles(0, true);
+setBase(BASE); reset(); drawBot(); resize(); camera.position.copy(camPos); updateTiles(0, true);
 $('bGo').disabled = false; $('bGo').textContent = 'Start motoren';
 let last = performance.now(), acc = 0; const DT = 1 / 120;
 function frame(now) {
@@ -1228,20 +1475,21 @@ function frame(now) {
   X.set(1, 0, 0).applyQuaternion(S.quat); Y.set(0, 1, 0).applyQuaternion(S.quat); Z.set(0, 0, -1).applyQuaternion(S.quat);
   if (state === 'fly' && !paused) { updateGuns(dt, Z); updateBombs(dt); }
   sound(S.thr, S.vel.length());
-  if (!paused) { updateFx(dt); updateTargets(dt, state === 'fly', now); }
+  if (!paused) { updateFx(dt); updateTargets(dt, state === 'fly', now); updateBot(dt); }
   if (bumpT > 0 && (bumpT -= dt) <= 0) $('score').classList.remove('bump');
   const rpm = state === 'crashed' || !S.engineOn ? 0 : .15 + S.thr * .85;
   plane.userData.prop.rotation.z += rpm * 70 * dt; plane.userData.disc.material.opacity = rpm * .35;
   const gy = Math.max(groundAt(S.pos.x, S.pos.z), 0), agl = S.pos.y - gy;
   shadow.visible = agl < 250; shadow.position.set(S.pos.x, gy + .15, S.pos.z); shadow.scale.setScalar(1 + agl / 120); shadow.material.opacity = .28 * (1 - agl / 250);
   updateCamera(dt); updateTiles(dt); water.position.set(camera.position.x, 0, camera.position.z);
-  updateHud(dt); updateMarker(); updateNavMarker(); updateLabels(dt);
+  updateHud(dt); updateMarker(); updateNavMarker(); updateEnemyMarker(); updateLabels(dt);
   if (msgT > 0 && (msgT -= dt * 1000) <= 0) $('msg').style.opacity = 0;
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__sim = { S, inp, keys, get state() { return state; }, setPaused(v) { paused = v; }, run(n) { for (let i = 0; i < n && state === 'fly'; i++) step(DT); }, reset() { reset(); state = 'fly'; }, get score() { return score; }, tally, balloons, tow, sleeve, tug, bullets, get done() { return done; }, AIRPORTS, RUNWAYS, get base() { return BASE; }, setBase(id) { setBase(AIRPORTS.find(a => a.id === id)); reset(); camera.position.copy(camPos); updateTiles(0, true); }, groundAt, runwayAt, visited, tiles, renderer };
+window.__sim = { S, inp, keys, get state() { return state; }, setPaused(v) { paused = v; }, run(n) { for (let i = 0; i < n && state === 'fly'; i++) step(DT); }, reset() { reset(); state = 'fly'; }, get score() { return score; }, tally, balloons, tow, sleeve, tug, bullets, get done() { return done; }, AIRPORTS, RUNWAYS, get base() { return BASE; }, setBase(id) { setBase(AIRPORTS.find(a => a.id === id)); reset(); camera.position.copy(camPos); updateTiles(0, true); }, groundAt, runwayAt, visited, tiles, renderer,
+  bot, enemy, ebullets, setBotLvl, spawnBot, runBot(n, dt = 1 / 60) { for (let i = 0; i < n; i++) updateBot(dt); } };
 }
 </script>
 </body>

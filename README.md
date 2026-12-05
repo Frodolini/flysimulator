@@ -34,6 +34,7 @@ python3 -m http.server 8000
 | Mellomrom | Skyt |
 | V | Slepp øvingsbombe |
 | E | Motor av / på |
+| F | Fiendefly: av / lett / middels / vanskeleg |
 | N | Stadnamn av / på |
 | T | Byt navigasjonsmål |
 | C · M · R · P | Kamera · lyd · ny start · pause |
@@ -44,7 +45,11 @@ Spelkontroll og berøringsskjerm fungerer òg.
 
 Ta av, treff bombeblinken ved banen, skyt ned ein ballong og slepemålet bak slepeflyet, og land trygt til slutt. Måla ligg alltid ved startflyplassen.
 
-Avgang 100 · landing 50–300 (+100 for presis landing) · heile oppdraget 500 · langtur til ein annan flyplass 300 · bombe 40–250 · ballong 50 · slepemål 150 · krasj −200 · treff på slepeflyet −100. Rekorden blir lagra i nettlesaren.
+Avgang 100 · landing 50–300 (+100 for presis landing) · heile oppdraget 500 · langtur til ein annan flyplass 300 · bombe 40–250 · ballong 50 · slepemål 150 · fiendefly 400 (200 om det krasjar i terrenget) · krasj −200 · treff på slepeflyet −100. Rekorden blir lagra i nettlesaren.
+
+## Fiendefly
+
+Når du er i lufta, dukkar det opp eitt fiendefly som jagar deg. Det raude merket viser kvar det er. Kom deg bak det og skyt, eller sving krapt når det kjem mot deg. Treff gir skade på flyet ditt (sjå «Flyet» under poenga), og på 0 % fell du ned. Stå i ro på bakken, så blir flyet reparert. Vel nivå i menyen, med knappen «Fiende» eller med F: lett (standard), middels eller vanskeleg.
 
 ## Filer
 
