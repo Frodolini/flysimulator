@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Fornebu 1940 Flysimulator</title>
+<title>Flysimulator Vestlandet</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -32,7 +32,7 @@ html,body{margin:0;height:100%;background:#0d0f0d;color:var(--ink);font:15px/1.4
 #game canvas{display:block;width:100%;height:100%}
 </style>
 <div id="bar">
-  <h1 id="ttl">Fornebu 1940 · Flysimulator</h1><span class="tag">PROTOTYPE</span><span class="sp"></span>
+  <h1 id="ttl">Flysimulator · Vestlandet</h1><span class="tag">PROTOTYPE</span><span class="sp"></span>
   <button id="bCam" title="Byt kamera (C)">Kamera<span>: Jakt</span></button>
   <button id="bEng" title="Slå motoren av/på (E)">Motor<span>: på</span></button>
   <button id="bNames" title="Stadnamn av/på (N)">Namn</button>
@@ -81,11 +81,16 @@ html,body{margin:0;height:100%;background:#0d0f0d;color:var(--ink);font:15px/1.4
 .lbl.fjell{color:#f1d58a}.lbl.fjell::before{content:"▲";font-size:10px;margin-bottom:1px}
 .lbl.øy{font-size:16px;font-style:italic;color:#f6edd2;letter-spacing:.6px}.lbl.øy::after{display:none}
 .lbl.sjø{font-style:italic;color:#bfe4f7;font-weight:500;letter-spacing:.6px}.lbl.sjø::after{display:none}
+#nmark{position:absolute;left:0;top:0;transform:translate(-50%,-14px);display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font:700 13px "Barlow Condensed";color:#d6f5c9;text-shadow:0 1px 3px #000;white-space:nowrap}
+#nmark::before{content:"";width:16px;height:16px;border:2px solid #8fd97a;border-radius:50%}
+#navLine{display:block;margin-top:6px;padding:4px 0 0;border:0;border-top:1px solid rgba(201,162,74,.4);background:none;color:#d6f5c9;font:600 13px/1.35 "Barlow Condensed";text-align:left;cursor:pointer;pointer-events:auto;width:100%}
+#navLine:focus-visible{outline:2px solid var(--brass)}
+.lbl.flyplass{font-size:14px;color:#ffe08a;background:rgba(18,20,18,.72);border:1px solid var(--brass);border-radius:4px;padding:1px 7px;text-shadow:none}
 #tmark{position:absolute;left:0;top:0;transform:translate(-50%,-14px);display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font:600 12px "Barlow Condensed";color:#ffe08a;text-shadow:0 1px 3px #000;white-space:nowrap}
 #tmark::before{content:"";width:18px;height:18px;border:2px solid var(--brass);transform:rotate(45deg)}
 </style>
 <div id="game">
-  <div id="goal"><b>Oppdrag:</b> <span id="goalTxt">Ta av frå Fornebu, treff bombeblinken, skyt ned ein ballong og slepemålet – og land trygt på rullebana til slutt.</span><span id="goalNext"></span></div>
+  <div id="goal"><b>Oppdrag:</b> <span id="goalTxt">Ta av frå Fornebu, treff bombeblinken, skyt ned ein ballong og slepemålet – og land trygt på rullebana til slutt.</span><span id="goalNext"></span><button id="navLine" type="button" title="Byt mål (T)"></button></div>
   <div id="side">
     <div id="score"><small>Poeng</small><b id="scVal">0</b><span id="scBest">Rekord 0</span></div>
     <ul id="tasks" aria-label="Delar av oppdraget"></ul>
@@ -95,6 +100,7 @@ html,body{margin:0;height:100%;background:#0d0f0d;color:var(--ink);font:15px/1.4
   <div id="msg"></div>
   <div id="labels" aria-hidden="true"></div>
   <div id="tmark" aria-hidden="true"></div>
+  <div id="nmark" aria-hidden="true"></div>
   <div id="hud">
     <div class="ins"><small>Fart</small><b id="hSpd">0</b><i>km/t</i></div>
     <div class="ins"><small>Høgd</small><b id="hAlt">0</b><i>m o. bakken</i></div>
@@ -116,14 +122,16 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
 .small{font-size:12px;color:#6b675c}
 .maps{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 8px}
 .maps button{font:700 17px "Barlow Condensed";min-height:44px;border-radius:9px;border:2px solid #c9c2ab;background:#fff;color:#3a382f;cursor:pointer}
+.maps button:disabled{opacity:.5}
+.go:disabled{opacity:.6;cursor:wait}
 .maps button.on{border-color:var(--green);background:#e6f1e2;color:var(--green2)}
 .maps button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
 </style>
 <div class="ovl" id="menu">
   <div class="card">
-    <h2 id="mH2">9. april 1940 – Fornebu</h2>
-    <div class="maps" role="group" aria-label="Vel flyplass"><button data-map="fornebu">Fornebu 1940</button><button data-map="stord">Sørstokken · Stord</button></div>
-    <p id="mIntro">Du sit i ein Gloster Gladiator ved Fornebu, ved enden av rullebane 36. Oppdraget: ta av, treff bombeblinken vest for rullebana, skyt ned ein øvingsballong og slepemålet bak det gule slepeflyet – og land trygt på banen til slutt. Lista oppe til høgre viser kva du har klart.</p>
+    <h2 id="mH2">Vestlandet – frå Bergen til Sola</h2>
+    <div class="maps" role="group" aria-label="Vel startflyplass"><button data-ap="sorstokken">Sørstokken · Stord</button><button data-ap="bergen">Flesland · Bergen</button><button data-ap="haugesund">Karmøy · Haugesund</button><button data-ap="stavanger">Sola · Stavanger</button></div>
+    <p id="mIntro">Du sit i ein Gloster Gladiator. Vel startflyplass. Kartet dekkjer kysten frå Bergen til Sandnes i ekte storleik, laga frå Kartverket sine høgdedata: Stord–Bergen tek om lag ti minutt, Stord–Sola nesten tjue. Oppdraget: ta av, treff bombeblinken ved banen, skyt ned ein øvingsballong og slepemålet bak det gule slepeflyet – og land trygt til slutt. Landar du på ein annan flyplass, får du langturpoeng.</p>
     <div class="keys">
       <span><kbd>W</kbd> <kbd>S</kbd></span><span>Meir / mindre gass</span>
       <span><kbd>↓</kbd> <kbd>↑</kbd></span><span>Nase opp / ned (som ein stikke: trekk mot deg)</span>
@@ -133,13 +141,14 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
       <span><kbd>Mellomrom</kbd></span><span>Skyt med dei fire maskingeværa (hald inne)</span>
       <span><kbd>V</kbd></span><span>Slepp øvingsbombe (6 om bord, blir fylte opp når du står i ro på bakken)</span>
       <span><kbd>E</kbd></span><span>Slå motoren av / på</span>
-      <span><kbd>N</kbd></span><span>Stadnamn av / på (berre på Sørstokken-kartet)</span>
+      <span><kbd>N</kbd></span><span>Stadnamn av / på</span>
+      <span><kbd>T</kbd></span><span>Byt navigasjonsmål (flyplass)</span>
       <span><kbd>C</kbd> <kbd>M</kbd> <kbd>R</kbd> <kbd>P</kbd></span><span>Kamera · lyd · ny start · pause</span>
     </div>
     <p class="small">Tips: full gass, vent til om lag 140 km/t, trekk lett i stikka. Ved landing: under 150 km/t inn mot banen, liten søkk, og kom ned mjukt. Spelkontroll og berøringsskjerm fungerer òg.</p>
     <p class="small" id="mTgt">Bombeblinken ligg vest for rullebana, på nordre halvdel. Kom lågt og rett inn, og slepp litt før blinken, for bomba held fram framover.</p>
     <p class="small"><b>Poeng:</b> avgang 100 · landing 50–300 (+100 for presis landing i første 400 m av banen) · heile oppdraget 500 · bombe 40–250 · ballong 50 · slepemål 150. Krasj gir −200, og treff på slepeflyet gir −100. Ballongane heng rundt flyplassen; slepeflyet sirklar over han.</p>
-    <button class="go" id="bGo">Start motoren</button>
+    <button class="go" id="bGo" disabled>Lastar kart …</button>
   </div>
 </div>
 <div class="ovl" id="crash" style="display:none">
@@ -186,74 +195,93 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 if (coarse) document.documentElement.classList.add('coarse');
 
 /* ---------- Konstantar ---------- */
-/* ---------- Kart: Fornebu (oppdikta landskap) eller Sørstokken (Kartverket DTM) ---------- */
-const MAPS = {
-  fornebu: { id: 'fornebu', name: 'Fornebu', title: 'Fornebu 1940', fieldH: 12, rwyLen: 1600, rwyW: 40, hdgOff: 0, rwy: '36',
-    tgt: [-170, -350], tgtTxt: 'vest for rullebana, på nordre halvdel', sea: 'Oslofjorden er kald i april …', towns: [], labels: [],
-    h2: '9. april 1940 – Fornebu', intro: 'Du sit i ein Gloster Gladiator ved Fornebu, ved enden av rullebane 36.' },
-  stord: { id: 'stord', name: 'Sørstokken', title: 'Sørstokken · Stord', fieldH: 47, rwyLen: 1200, rwyW: 30, hdgOff: 324.8, rwy: '33',
-    tgt: [260, -430], tgtTxt: 'nordaust for rullebana, nær den nordvestre enden', sea: 'Stokksundet er kaldt …', 
-    size: 32000, seg: 480, fog: 15000,
-    towns: [{ n: 'Leirvik', x: 6530, z: 6297, r: 650, k: 170 }, { n: 'Sagvåg', x: 1507, z: 2528, r: 380, k: 60 }, { n: 'Fitjar', x: 7024, z: -12295, r: 350, k: 50 },
-      { n: 'Svortland', x: -7693, z: -5570, r: 350, k: 50 }, { n: 'Rubbestadneset', x: -1819, z: -4525, r: 250, k: 35 }],
-    labels: [ // stadnamn og koordinatar frå Kartverket sitt stadnamnregister
-      { n: 'Leirvik', t: 'by', x: 6530, z: 6297 },
-      { n: 'Sagvåg', t: 'by', x: 1507, z: 2528 },
-      { n: 'Fitjar', t: 'by', x: 7024, z: -12295 },
-      { n: 'Svortland', t: 'by', x: -7693, z: -5570 },
-      { n: 'Litlabø', t: 'stad', x: 3553, z: 2876 },
-      { n: 'Digernes', t: 'stad', x: 228, z: 5744 },
-      { n: 'Eldøyane', t: 'stad', x: 4433, z: 8085 },
-      { n: 'Rubbestadneset', t: 'stad', x: -1819, z: -4525 },
-      { n: 'Sørstokken', t: 'stad', x: 362, z: 412 },
-      { n: 'Kattnakken', t: 'fjell', x: 12224, z: -2556 },
-      { n: 'Mehammarsåta', t: 'fjell', x: 12474, z: -5629 },
-      { n: 'Siggjo', t: 'fjell', x: -4907, z: 2555 },
-      { n: 'Stord', t: 'øy', x: 13499, z: -8544 },
-      { n: 'Huglo', t: 'øy', x: 15022, z: 2520 },
-      { n: 'Føyno', t: 'øy', x: -237, z: 7117 },
-      { n: 'Moster', t: 'øy', x: -5581, z: 8394 },
-      { n: 'Stokksund', t: 'sjø', x: 86, z: -2097 },
-      { n: 'Langenuen', t: 'sjø', x: 11832, z: 3257 },
-      { n: 'Bømlafjorden', t: 'sjø', x: -12230, z: 13479 },
-      { n: 'Fitjarvika', t: 'sjø', x: 8315, z: -14850 }],
-    h2: 'Sørstokken – Stord lufthamn', intro: 'Du sit i ein Gloster Gladiator ved enden av rullebane 33 på Sørstokken. Landskapet er Stord og øyane rundt, laga frå Kartverket sine høgdedata.' } };
-let mapId = 'fornebu';
-try { mapId = localStorage.getItem('fornebu1940_map') || 'fornebu'; } catch (e) { }
-if (location.hash === '#sorstokken') mapId = 'stord'; else if (location.hash === '#fornebu') mapId = 'fornebu';
-if (!MAPS[mapId]) mapId = 'fornebu';
-const MAP = MAPS[mapId];
-let SDATA = null;
-if (MAP.id === 'stord') {
-  try {
-    const r = await fetch('stord.txt'); if (!r.ok) throw new Error(r.status);
-    const bin = atob((await r.text()).trim()), u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    SDATA = new Int16Array(u8.buffer);
-  }
-  catch (e) { console.error('Fann ikkje høgdedata for Stord', e); }
-}
-document.title = MAP.title + ' Flysimulator';
-$('ttl').textContent = MAP.title + ' · Flysimulator';
-$('mH2').textContent = MAP.h2;
-$('mIntro').textContent = MAP.intro + ' Oppdraget: ta av, treff bombeblinken ' + MAP.tgtTxt + ', skyt ned ein øvingsballong og slepemålet bak det gule slepeflyet – og land trygt på banen til slutt. Lista oppe til høgre viser kva du har klart.';
-$('mTgt').textContent = 'Bombeblinken ligg ' + MAP.tgtTxt + '. Kom lågt og rett inn, og slepp litt før blinken, for bomba held fram framover.';
-$('goalTxt').textContent = 'Ta av frå ' + MAP.name + ', treff bombeblinken, skyt ned ein ballong og slepemålet – og land trygt på rullebana til slutt.';
-for (const b of document.querySelectorAll('.maps button')) {
-  b.classList.toggle('on', b.dataset.map === MAP.id);
-  b.addEventListener('click', () => {
-    if (b.dataset.map === MAP.id) return;
-    try { localStorage.setItem('fornebu1940_map', b.dataset.map); } catch (e) { }
-    location.hash = b.dataset.map === 'stord' ? 'sorstokken' : 'fornebu';
-    location.reload();
-  });
-}
-
 const G = 9.81, MASS = 2450, WING = 30, CD0 = 0.022, K_IND = 0.07;
 const P_MAX = 500000, T_STATIC = 7200, A_STALL = 0.27;
-const FIELD_H = MAP.fieldH, RWY_LEN = MAP.rwyLen, RWY_W = MAP.rwyW;
 const WHEEL = new THREE.Vector3(0, -1.63, -2.2);   // hovudhjul (lokal)
 const TAIL_DOWN = 0.155;                         // ~9° nase opp med halehjulet nede
+
+/* ---------- Verda: Vestlandet frå Bergen til Sandnes ---------- */
+// Lokal transversal Mercator (lat 59,59°, lon 5,42°). x = aust, z = sør, i meter. Nord er −Z.
+// Terreng: Kartverket DTM, 100 m rutenett. Banedata: offentlege flyplassdata. Stadnamn: Kartverket.
+const WORLD = { x0: -36000, z0: -97000, cell: 100, nx: 721, nz: 1871 };
+const RUNWAYS = [
+  { icao: 'ENSO', le: '14', he: '32', x: -4444.2, z: -22495.6, len: 1200, w: 30, hdg: 144.9, elev: 46.5 },
+  { icao: 'ENBR', le: '17', he: '35', x: -11163.8, z: -78378.2, len: 2993, w: 45, hdg: 170.7, elev: 47.4 },
+  { icao: 'ENHD', le: '13', he: '31', x: -11899.5, z: 27380.9, len: 2121, w: 45, hdg: 134.5, elev: 22.4 },
+  { icao: 'ENZV', le: '18', he: '36', x: 12553.3, z: 78827.9, len: 2852, w: 60, hdg: 178.9, elev: 6.0 },
+  { icao: 'ENZV', le: '10', he: '28', x: 11834.9, z: 79219.9, len: 2453, w: 45, hdg: 106.2, elev: 6.0 }];
+const AIRPORTS = [
+  { id: 'sorstokken', icao: 'ENSO', name: 'Stord lufthamn Sørstokken', short: 'Sørstokken', rw: 0, end: 'he', tgt: [-4199, -22607], tgtSide: 'nordaust', apron: 1 },
+  { id: 'bergen', icao: 'ENBR', name: 'Bergen lufthamn Flesland', short: 'Flesland', rw: 1, end: 'le', tgt: [-10885, -78674], tgtSide: 'nordaust', apron: 1 },
+  { id: 'haugesund', icao: 'ENHD', name: 'Haugesund lufthamn Karmøy', short: 'Karmøy', rw: 2, end: 'he', tgt: [-11111, 27704], tgtSide: 'aust', apron: 1 },
+  { id: 'stavanger', icao: 'ENZV', name: 'Stavanger lufthamn Sola', short: 'Sola', rw: 3, end: 'le', tgt: [12836, 78947], tgtSide: 'søraust', apron: 1 }];
+const LABELS = [
+  { n: 'Bergen', t: 'by', x: -5266, z: -89493 },
+  { n: 'Stavanger', t: 'by', x: 17800, z: 69143 },
+  { n: 'Sandnes', t: 'by', x: 18518, z: 82289 },
+  { n: 'Haugesund', t: 'by', x: -8629, z: 19622 },
+  { n: 'Leirvik', t: 'by', x: 4492, z: -21113 },
+  { n: 'Kopervik', t: 'by', x: -6458, z: 34135 },
+  { n: 'Åkrehamn', t: 'by', x: -13575, z: 36903 },
+  { n: 'Skudeneshavn', t: 'by', x: -9321, z: 49011 },
+  { n: 'Osøyro', t: 'by', x: 2723, z: -66249 },
+  { n: 'Straume', t: 'by', x: -16447, z: -85970 },
+  { n: 'Fitjar', t: 'stad', x: -5776, z: -36550 },
+  { n: 'Svortland', t: 'stad', x: -13910, z: -22624 },
+  { n: 'Sagvåg', t: 'stad', x: -1765, z: -21303 },
+  { n: 'Aksdal', t: 'stad', x: 1456, z: 18491 },
+  { n: 'Tananger', t: 'stad', x: 8873, z: 72825 },
+  { n: 'Storebø', t: 'stad', x: -10473, z: -56047 },
+  { n: 'Randaberg', t: 'stad', x: 11423, z: 65759 },
+  { n: 'Rubbestadneset', t: 'stad', x: -8524, z: -25143 },
+  { n: 'Karmøy', t: 'øy', x: -9475, z: 21840 },
+  { n: 'Bømlo', t: 'øy', x: -14486, z: -8228 },
+  { n: 'Stord', t: 'øy', x: 1654, z: -37211 },
+  { n: 'Sotra', t: 'øy', x: -18866, z: -72089 },
+  { n: 'Huftarøy', t: 'øy', x: -9109, z: -45291 },
+  { n: 'Utsira', t: 'øy', x: -30281, z: 31280 },
+  { n: 'Askøy', t: 'øy', x: -11599, z: -94718 },
+  { n: 'Huglo', t: 'øy', x: 9247, z: -29067 },
+  { n: 'Boknafjorden', t: 'sjø', x: -796, z: 52434 },
+  { n: 'Bømlafjorden', t: 'sjø', x: -6680, z: -4494 },
+  { n: 'Selbjørnsfjorden', t: 'sjø', x: -21855, z: -40262 },
+  { n: 'Karmsundet', t: 'sjø', x: -6054, z: 26580 },
+  { n: 'Byfjorden', t: 'sjø', x: -8362, z: -92850 },
+  { n: 'Hardangerfjorden', t: 'sjø', x: 16113, z: -40142 },
+  { n: 'Stokksund', t: 'sjø', x: -5578, z: -24258 },
+  { n: 'Kattnakken', t: 'fjell', x: 4053, z: -31597 },
+  { n: 'Siggjo', t: 'fjell', x: -6978, z: -17600 },
+  { n: 'Ulriken', t: 'fjell', x: -1813, z: -87734 },
+  { n: 'Gullfjellet', t: 'fjell', x: 8848, z: -87261 },
+  { n: 'Dalsnuten', t: 'fjell', x: 21139, z: 77509 },
+  { n: 'Tysnes', t: 'øy', x: 1437, z: -42988 },
+  { n: 'Bjørnafjorden', t: 'sjø', x: -1943, z: -56700 },
+  { n: 'Nordsjøen', t: 'sjø', x: -31000, z: -10000 }];
+const TOWNS = [
+  { n: 'Bergen', x: -5266, z: -89493, r: 2600, k: 600 },
+  { n: 'Stavanger', x: 17800, z: 69143, r: 2200, k: 450 },
+  { n: 'Sandnes', x: 18518, z: 82289, r: 1600, k: 280 },
+  { n: 'Haugesund', x: -8629, z: 19622, r: 1700, k: 320 },
+  { n: 'Leirvik', x: 4492, z: -21113, r: 650, k: 170 },
+  { n: 'Kopervik', x: -6458, z: 34135, r: 600, k: 110 },
+  { n: 'Åkrehamn', x: -13575, z: 36903, r: 550, k: 90 },
+  { n: 'Skudeneshavn', x: -9321, z: 49011, r: 450, k: 70 },
+  { n: 'Osøyro', x: 2723, z: -66249, r: 700, k: 120 },
+  { n: 'Straume', x: -16447, z: -85970, r: 600, k: 110 },
+  { n: 'Fitjar', x: -5776, z: -36550, r: 350, k: 50 },
+  { n: 'Svortland', x: -13910, z: -22624, r: 350, k: 50 },
+  { n: 'Sagvåg', x: -1765, z: -21303, r: 380, k: 60 },
+  { n: 'Aksdal', x: 1456, z: 18491, r: 350, k: 50 },
+  { n: 'Tananger', x: 8873, z: 72825, r: 500, k: 80 },
+  { n: 'Storebø', x: -10473, z: -56047, r: 300, k: 40 },
+  { n: 'Randaberg', x: 11423, z: 65759, r: 500, k: 80 },
+  { n: 'Rubbestadneset', x: -8524, z: -25143, r: 250, k: 35 }];
+for (const r of RUNWAYS) { const h = r.hdg * Math.PI / 180; r.dx = Math.sin(h); r.dz = -Math.cos(h); r.nx = Math.cos(h); r.nz = Math.sin(h); }
+for (const a of AIRPORTS) { a.r = RUNWAYS[a.rw]; a.elev = a.r.elev; a.cx = a.r.x; a.cz = a.r.z; }
+const apByIcao = icao => AIRPORTS.find(a => a.icao === icao);
+let BASE = AIRPORTS[0];
+try { BASE = AIRPORTS.find(a => a.id === localStorage.getItem('flysim_start')) || BASE; } catch (e) { }
+BASE = AIRPORTS.find(a => '#' + a.id === location.hash) || BASE;
 
 /* ---------- Terreng ---------- */
 function hash(i, j) {
@@ -267,60 +295,59 @@ function vnoise(x, y) {
   const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
-function fbm(x, y, oct = 5) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < oct; i++) { s += a * vnoise(x * f, y * f); n += a; a *= .5; f *= 2.03; } return s / n; }
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function stordH(x, z) {
-  const gx = Math.min(SEG - 1e-6, Math.max(0, (x + SIZE / 2) / CELL)), gz = Math.min(SEG - 1e-6, Math.max(0, (z + SIZE / 2) / CELL));
-  const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, D = SDATA;
-  const a = D[ix + N1 * iz], b = D[ix + 1 + N1 * iz], c = D[ix + N1 * (iz + 1)], d = D[ix + 1 + N1 * (iz + 1)];
-  let h = ((a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz) / 2;
-  let f = 1 - sstep(0, 140, Math.hypot(Math.max(0, Math.abs(x) - (RWY_W / 2 + 30)), Math.max(0, Math.abs(z) - (RWY_LEN / 2 + 80))));   // bane
-  f = Math.max(f, 1 - sstep(0, 80, Math.hypot(Math.max(0, Math.abs(x - 110) - 60), Math.max(0, Math.abs(z + 150) - 110))));            // forplass
-  f = Math.max(f, 1 - sstep(45, 110, Math.hypot(x - MAP.tgt[0], z - MAP.tgt[1])));                                                   // blink
-  return h * (1 - f) + FIELD_H * f;
+const NX = WORLD.nx, NZ = WORLD.nz, CELL = WORLD.cell;
+let RAW;
+{                                                      // høgdedata: Int16 i halvmeter, rader = z, kolonnar = x
+  const bGo = $('bGo');
+  try {
+    const res = await fetch('vestland.bin'); if (!res.ok) throw new Error(res.status);
+    const total = +res.headers.get('Content-Length') || NX * NZ * 2, reader = res.body.getReader(), parts = []; let got = 0;
+    for (;;) {
+      const { done: end, value } = await reader.read(); if (end) break;
+      parts.push(value); got += value.length; bGo.textContent = `Lastar kart … ${Math.min(99, Math.round(got / total * 100))} %`;
+    }
+    const u8 = new Uint8Array(got); let o = 0; for (const p of parts) { u8.set(p, o); o += p.length; }
+    RAW = new Int16Array(u8.buffer, 0, NX * NZ);
+  } catch (e) { console.error('Fann ikkje høgdedata (vestland.bin)', e); RAW = new Int16Array(NX * NZ).fill(-24); bGo.textContent = 'Fann ikkje kartdata'; }
 }
-function heightFn(x, z) {
-  if (SDATA) return stordH(x, z);
-  let h = (fbm(x / 2600 + 3.3, z / 2600 - 1.7) - .42) * 950 + 110;
-  const coast = -1300 + (fbm(z / 3200 + 7, 3.1, 3) - .5) * 1800;          // fjorden i vest
-  const land = sstep(coast - 500, coast + 900, x);
-  h = h * land - 45 * (1 - land);
-  const far = sstep(3500, 10000, Math.hypot(x, z));                       // fjell langt unna
-  h += far * fbm(x / 1800 - 9, z / 1800 + 4, 4) * 1300;
-  const ax = Math.abs(x), az = Math.abs(z);                                 // fri inn- og utflyging i baneretninga
-  if (az > 1000 && ax < 900) {
-    const wgt = (1 - sstep(350, 900, ax)) * (1 - sstep(4500, 6500, az)), cap = FIELD_H + (az - 1150) * .04;
-    h += (Math.min(h, cap) - h) * wgt;
+const H = new Float32Array(NX * NZ), FIELD = new Uint8Array(NX * NZ);
+for (let i = 0; i < H.length; i++) H[i] = RAW[i] / 2;
+// Flat ut terrenget i eit rotert rektangel (bane, forplass, blink)
+function flatten(cx, cz, dx, dz, halfL, halfW, blend, elev, mark) {
+  const R = Math.hypot(halfL, halfW) + blend;
+  const i0 = Math.max(0, Math.floor((cx - R - WORLD.x0) / CELL)), i1 = Math.min(NX - 1, Math.ceil((cx + R - WORLD.x0) / CELL));
+  const k0 = Math.max(0, Math.floor((cz - R - WORLD.z0) / CELL)), k1 = Math.min(NZ - 1, Math.ceil((cz + R - WORLD.z0) / CELL));
+  for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+    const x = WORLD.x0 + i * CELL - cx, z = WORLD.z0 + k * CELL - cz, al = x * dx + z * dz, ac = x * -dz + z * dx;
+    const dist = Math.hypot(Math.max(0, Math.abs(al) - halfL), Math.max(0, Math.abs(ac) - halfW)), f = 1 - sstep(0, blend, dist);
+    if (f <= 0) continue;
+    const n = i + NX * k; H[n] = H[n] * (1 - f) + elev * f;
+    if (mark && f > .6) FIELD[n] = 1;
   }
-  const dx = Math.max(0, Math.abs(x) - 220), dz = Math.max(0, Math.abs(z) - 1150);
-  const f = 1 - sstep(0, 520, Math.hypot(dx, dz));                        // flyplassen
-  return h * (1 - f) + FIELD_H * f;
 }
-const SIZE = MAP.size || 24000, SEG = MAP.seg || 360, CELL = SIZE / SEG, N1 = SEG + 1;
-const hGrid = new Float32Array(N1 * N1);
-const terrGeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); terrGeo.rotateX(-Math.PI / 2);
-{
-  const p = terrGeo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i), h = heightFn(x, z); p.setY(i, h); hGrid[i] = h;
-    const n = vnoise(x / 90, z / 90) * .12 - .06, inField = SDATA ? Math.abs(x) < RWY_W / 2 + 45 && Math.abs(z) < RWY_LEN / 2 + 90 : Math.abs(x) < 260 && Math.abs(z) < 1200;
-    if (h < 1.5) c.set('#b8a982');
-    else if (inField) c.set('#7f9a52');
-    else if (h < 230) c.set('#5e7a3c');
-    else if (h < 420) c.set('#46603a');
-    else if (h < 560 + n * 600) c.set('#7c776e');
-    else c.set('#eef1f3');
-    c.offsetHSL(0, 0, n); col.set([c.r, c.g, c.b], i * 3);
-  }
-  terrGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  terrGeo.computeVertexNormals();
+for (const r of RUNWAYS) flatten(r.x, r.z, r.dx, r.dz, r.len / 2 + 150, r.w / 2 + 120, 220, r.elev, true);
+for (const a of AIRPORTS) {
+  const r = a.r, s = a.apron;
+  a.apX = r.x + r.nx * s * (r.w / 2 + 110) - r.dx * 150; a.apZ = r.z + r.nz * s * (r.w / 2 + 110) - r.dz * 150;
+  flatten(a.apX, a.apZ, r.dx, r.dz, 130, 70, 150, a.elev, true);
+  flatten(a.tgt[0], a.tgt[1], 1, 0, 50, 50, 120, a.elev, false);
 }
-function groundAt(x, z) {               // same trekantar som PlaneGeometry
-  const gx = (x + SIZE / 2) / CELL, gz = (z + SIZE / 2) / CELL;
-  const ix = Math.max(0, Math.min(SEG - 1, Math.floor(gx))), iz = Math.max(0, Math.min(SEG - 1, Math.floor(gz)));
-  const fx = gx - ix, fz = gz - iz;
-  const ha = hGrid[ix + N1 * iz], hb = hGrid[ix + N1 * (iz + 1)], hc = hGrid[ix + 1 + N1 * (iz + 1)], hd = hGrid[ix + 1 + N1 * iz];
+function groundAt(x, z) {               // same trekantar som terrengrutene
+  const gx = (x - WORLD.x0) / CELL, gz = (z - WORLD.z0) / CELL;
+  const ix = Math.max(0, Math.min(NX - 2, Math.floor(gx))), iz = Math.max(0, Math.min(NZ - 2, Math.floor(gz)));
+  const fx = Math.min(1, Math.max(0, gx - ix)), fz = Math.min(1, Math.max(0, gz - iz));
+  const ha = H[ix + NX * iz], hb = H[ix + NX * (iz + 1)], hc = H[ix + 1 + NX * (iz + 1)], hd = H[ix + 1 + NX * iz];
   return fx + fz <= 1 ? ha + (hd - ha) * fx + (hb - ha) * fz : hc + (hb - hc) * (1 - fx) + (hd - hc) * (1 - fz);
+}
+const heightFn = groundAt;
+// Rullebane som punktet ligg på (eller null)
+function runwayAt(x, z, mx = 4, mz = 10) {
+  for (const r of RUNWAYS) {
+    const px = x - r.x, pz = z - r.z, al = px * r.dx + pz * r.dz, ac = px * r.nx + pz * r.nz;
+    if (Math.abs(ac) < r.w / 2 + mx && Math.abs(al) < r.len / 2 + mz) return r;
+  }
+  return null;
 }
 
 /* ---------- Scene ---------- */
@@ -328,54 +355,139 @@ const host = $('game');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 host.prepend(renderer.domElement);
-const SKY = new THREE.Color('#b7c7d3');
-const scene = new THREE.Scene(); scene.background = SKY; scene.fog = new THREE.Fog(SKY, 900, MAP.fog || 11000);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 30000);
+const SKY = new THREE.Color('#b7c7d3'), FOG_FAR = 32000;
+const scene = new THREE.Scene(); scene.background = SKY; scene.fog = new THREE.Fog(SKY, 1500, FOG_FAR);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 45000);
 scene.add(new THREE.HemisphereLight('#dfe9f2', '#4d5a3a', 1.1));
 const sun = new THREE.DirectionalLight('#fff4e0', 1.6); sun.position.set(-4000, 3000, 2000); scene.add(sun);
 
-scene.add(new THREE.Mesh(terrGeo, new THREE.MeshLambertMaterial({ vertexColors: true })));
-const water = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000), new THREE.MeshLambertMaterial({ color: '#3e6478' }));
+// Terreng i ruter: grov versjon av alt, detaljert versjon nær kameraet
+const TILE = 64, TXN = Math.ceil((NX - 1) / TILE), TZN = Math.ceil((NZ - 1) / TILE), HI_R = 4500, HI_DROP = 9000;
+const terrMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const tc = new THREE.Color();
+function vertColor(i, ix, iz, out, o) {
+  const h = H[i], x = WORLD.x0 + ix * CELL, z = WORLD.z0 + iz * CELL, n = vnoise(x / 150, z / 150) * .12 - .06;
+  let lake = false;
+  if (h > .5 && !FIELD[i] && ix > 0 && iz > 0 && ix < NX - 1 && iz < NZ - 1) {
+    const r = RAW[i]; lake = RAW[i - 1] === r && RAW[i + 1] === r && RAW[i - NX] === r && RAW[i + NX] === r;
+  }
+  if (h < 1.5) tc.set('#b8a982');
+  else if (lake) tc.set('#4b6f82');
+  else if (FIELD[i]) tc.set('#7f9a52');
+  else if (h < 230) tc.set('#5e7a3c');
+  else if (h < 450) tc.set('#4a633b');
+  else if (h < 750 + n * 900) tc.set('#7c776e');
+  else tc.set('#eef1f3');
+  if (!lake) tc.offsetHSL(0, 0, n);
+  out[o] = tc.r; out[o + 1] = tc.g; out[o + 2] = tc.b;
+}
+function buildTile(tx, tz, step) {
+  const ix0 = tx * TILE, iz0 = tz * TILE, ix1 = Math.min(ix0 + TILE, NX - 1), iz1 = Math.min(iz0 + TILE, NZ - 1);
+  const xs = [], zs = [];
+  for (let i = ix0; i < ix1; i += step) xs.push(i); xs.push(ix1);
+  for (let k = iz0; k < iz1; k += step) zs.push(k); zs.push(iz1);
+  const cw = xs.length, ch = zs.length, nv = cw * ch, ns = 2 * (cw + ch);
+  const pos = new Float32Array((nv + ns) * 3), nor = new Float32Array((nv + ns) * 3), col = new Float32Array((nv + ns) * 3), idx = [];
+  let v = 0;
+  for (const k of zs) for (const i of xs) {
+    const n = i + NX * k, o = v * 3;
+    pos[o] = WORLD.x0 + i * CELL; pos[o + 1] = H[n]; pos[o + 2] = WORLD.z0 + k * CELL;
+    const hl = H[Math.max(0, i - 1) + NX * k], hr = H[Math.min(NX - 1, i + 1) + NX * k], hu = H[i + NX * Math.max(0, k - 1)], hd = H[i + NX * Math.min(NZ - 1, k + 1)];
+    let ax = hl - hr, ay = 2 * CELL, az = hu - hd; const L = Math.hypot(ax, ay, az); nor[o] = ax / L; nor[o + 1] = ay / L; nor[o + 2] = az / L;
+    vertColor(n, i, k, col, o); v++;
+  }
+  for (let r = 0; r < ch - 1; r++) for (let c = 0; c < cw - 1; c++) {
+    const a = c + cw * r, b = c + cw * (r + 1), cc = c + 1 + cw * (r + 1), d = c + 1 + cw * r;
+    idx.push(a, b, d, b, cc, d);
+  }
+  // Skjørt rundt kanten så det ikkje blir sprekker mellom detaljnivå
+  const edge = [];
+  for (let c = 0; c < cw; c++) edge.push(c);
+  for (let r = 1; r < ch; r++) edge.push(cw - 1 + cw * r);
+  for (let c = cw - 2; c >= 0; c--) edge.push(c + cw * (ch - 1));
+  for (let r = ch - 2; r > 0; r--) edge.push(cw * r);
+  const base = v;
+  for (const e of edge) { const o = v * 3, s3 = e * 3; pos[o] = pos[s3]; pos[o + 1] = pos[s3 + 1] - 60; pos[o + 2] = pos[s3 + 2]; nor.copyWithin(o, s3, s3 + 3); col.copyWithin(o, s3, s3 + 3); v++; }
+  for (let q = 0; q < edge.length; q++) {
+    const a = edge[q], b = edge[(q + 1) % edge.length], a2 = base + q, b2 = base + (q + 1) % edge.length;
+    idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, v * 3), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor.subarray(0, v * 3), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col.subarray(0, v * 3), 3));
+  g.setIndex(idx); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, terrMat); scene.add(m); return m;
+}
+const tiles = [];
+for (let tz = 0; tz < TZN; tz++) for (let tx = 0; tx < TXN; tx++) {
+  const x0 = WORLD.x0 + tx * TILE * CELL, z0 = WORLD.z0 + tz * TILE * CELL;
+  tiles.push({ tx, tz, x0, z0, x1: x0 + TILE * CELL, z1: z0 + TILE * CELL, lo: buildTile(tx, tz, 4), hi: null });
+}
+let tileT = 0;
+function updateTiles(dt, force) {
+  if (!force && (tileT -= dt) > 0) return; tileT = .25;
+  const cx = camera.position.x, cz = camera.position.z; let built = 0;
+  for (const t of tiles) {
+    const d = Math.hypot(Math.max(t.x0 - cx, 0, cx - t.x1), Math.max(t.z0 - cz, 0, cz - t.z1));
+    if (d < HI_R && !t.hi && (force || built < 2)) { t.hi = buildTile(t.tx, t.tz, 1); built++; }
+    if (t.hi && d > HI_DROP) { scene.remove(t.hi); t.hi.geometry.dispose(); t.hi = null; }
+    const hi = !!t.hi && d < HI_R;
+    if (t.hi) t.hi.visible = hi;
+    t.lo.visible = !hi && d < FOG_FAR;
+  }
+}
+const water = new THREE.Mesh(new THREE.PlaneGeometry(110000, 110000), new THREE.MeshLambertMaterial({ color: '#3e6478' }));
 water.rotation.x = -Math.PI / 2; scene.add(water);
 
-// Rullebane med merking
-const rw = new THREE.Group(); scene.add(rw);
-const flat = (w, l, color, x, z, y = FIELD_H + .05) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshLambertMaterial({ color })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); rw.add(m); return m; };
-flat(RWY_W, RWY_LEN, '#5b5d5c', 0, 0);
-for (let z = -RWY_LEN / 2 + 80; z < RWY_LEN / 2 - 80; z += 60) flat(1.2, 28, '#e9e9e2', 0, z, FIELD_H + .08);
-for (const s of [-1, 1]) for (let x = -15; x <= 15; x += 5) flat(2.4, 30, '#e9e9e2', x, s * (RWY_LEN / 2 - 25), FIELD_H + .08);
-// Hangarar og vindpose
-const hm = new THREE.MeshLambertMaterial({ color: '#8a8478' }), rm = new THREE.MeshLambertMaterial({ color: '#5a4a3a' });
-for (let i = 0; i < 3; i++) {
-  const hg = new THREE.Mesh(new THREE.BoxGeometry(34, 11, 30), hm); hg.position.set(110, FIELD_H + 5.5, -200 + i * 50); scene.add(hg);
-  const rf = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, 30, 12, 1, false, 0, Math.PI), rm);
-  rf.rotation.set(Math.PI / 2, 0, Math.PI / 2); rf.position.set(110, FIELD_H + 11, -200 + i * 50); rf.scale.set(1, 1, .35); scene.add(rf);
+// Rullebaner med merking. Gruppa er rotert slik at lokal −Z peikar langs banen (frå «le» mot «he»).
+const lambert = c => new THREE.MeshLambertMaterial({ color: c });
+const rwGroup = r => { const g = new THREE.Group(); g.position.set(r.x, r.elev, r.z); g.rotation.y = -r.hdg * Math.PI / 180; scene.add(g); return g; };
+RUNWAYS.forEach((r, n) => {
+  const g = rwGroup(r), y0 = .05 + n * .01;
+  const flat = (w, l, color, x, z, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), lambert(color)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); g.add(m); };
+  flat(r.w, r.len, '#5b5d5c', 0, 0, y0);
+  for (let z = -r.len / 2 + 120; z < r.len / 2 - 120; z += 60) flat(1, 28, '#e9e9e2', 0, z, y0 + .03);
+  const st = Math.max(3, Math.round(r.w / 10)), sp = (r.w - 6) / (st * 2 - 1);
+  for (const s of [-1, 1]) for (let k = 0; k < st * 2; k++) if (k % 2 === 0) flat(sp * 1.6, 30, '#e9e9e2', -r.w / 2 + 3 + sp * (k + .5), s * (r.len / 2 - 25), y0 + .03);
+});
+// Hangarar og vindpose på kvar flyplass
+const hm = lambert('#8a8478'), rm = lambert('#5a4a3a'), sockMat = new THREE.MeshLambertMaterial({ color: '#ff7a1a', side: THREE.DoubleSide });
+for (const a of AIRPORTS) {
+  const r = a.r, g = rwGroup(r), x = a.apron * (r.w / 2 + 150);
+  for (let i = 0; i < 3; i++) {
+    const hg = new THREE.Mesh(new THREE.BoxGeometry(34, 11, 30), hm); hg.position.set(x, 5.5, 100 + i * 50); g.add(hg);
+    const rf = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, 30, 12, 1, false, 0, Math.PI), rm);
+    rf.rotation.set(Math.PI / 2, 0, Math.PI / 2); rf.position.set(x, 11, 100 + i * 50); rf.scale.set(1, 1, .35); g.add(rf);
+  }
+  const sx = -a.apron * (r.w / 2 + 35), sz = r.len / 2 - 200;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, 8), hm); pole.position.set(sx, 4, sz); g.add(pole);
+  const sock = new THREE.Mesh(new THREE.ConeGeometry(.7, 4, 8, 1, true), sockMat); sock.rotation.z = Math.PI / 2; sock.position.set(sx + 2, 7.6, sz); g.add(sock);
 }
-const pole = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, 8), hm); pole.position.set(-40, FIELD_H + 4, 600); scene.add(pole);
-const sock = new THREE.Mesh(new THREE.ConeGeometry(.7, 4, 8, 1, true), new THREE.MeshLambertMaterial({ color: '#ff7a1a', side: THREE.DoubleSide }));
-sock.rotation.z = Math.PI / 2; sock.position.set(-38, FIELD_H + 7.6, 600); scene.add(sock);
 
-// Skog
+// Skog rundt flyplassane
 {
-  const N = 3200, tree = new THREE.InstancedMesh(new THREE.ConeGeometry(3.5, 13, 6), new THREE.MeshLambertMaterial({ color: '#2f4a2a' }), N);
+  const N = 6000, tree = new THREE.InstancedMesh(new THREE.ConeGeometry(3.5, 13, 6), lambert('#2f4a2a'), N);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(); let k = 0, tries = 0;
-  while (k < N && tries++ < 60000) {
-    const x = (hash(tries, 11) - .5) * 9000, z = (hash(tries, 29) - .5) * 9000, h = heightFn(x, z);
-    if (h < 6 || h > 430 || (Math.abs(x) < 320 && Math.abs(z) < 1300) || vnoise(x / 400, z / 400) < .45) continue;
+  while (k < N && tries++ < 120000) {
+    const a = AIRPORTS[tries % AIRPORTS.length], x = a.cx + (hash(tries, 11) - .5) * 10000, z = a.cz + (hash(tries, 29) - .5) * 10000, h = groundAt(x, z);
+    const n = Math.round((x - WORLD.x0) / CELL) + NX * Math.round((z - WORLD.z0) / CELL);
+    if (h < 6 || h > 430 || FIELD[n] || runwayAt(x, z, 120, 250) || vnoise(x / 400, z / 400) < .45) continue;
     const sc = .7 + hash(tries, 5) * .8; s.set(sc, sc * (.8 + hash(tries, 7) * .6), sc);
-    p.set(x, groundAt(x, z) + 6 * s.y, z); m.compose(p, q, s); tree.setMatrixAt(k++, m);
+    p.set(x, h + 6 * s.y, z); m.compose(p, q, s); tree.setMatrixAt(k++, m);
   }
   tree.count = k; scene.add(tree);
 }
-// Tettstader (Leirvik, Sagvåg)
-for (const t of MAP.towns) {
-  const N = t.k, walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#ffffff' }), N);
-  const roofs = new THREE.InstancedMesh(new THREE.ConeGeometry(.75, 1, 4), new THREE.MeshLambertMaterial({ color: '#7a3b2e' }), N);
+// Byar og tettstader
+for (const t of TOWNS) {
+  const N = t.k, walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lambert('#ffffff'), N);
+  const roofs = new THREE.InstancedMesh(new THREE.ConeGeometry(.75, 1, 4), lambert('#7a3b2e'), N);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(); let k = 0;
+  const big = t.r > 1200;
   for (let i = 0; i < N * 6 && k < N; i++) {
     const a = hash(i, 71 + t.x | 0) * Math.PI * 2, r = Math.sqrt(hash(i, 13)) * t.r, x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r, g = groundAt(x, z);
-    if (g < 1.5 || Math.abs(groundAt(x + 8, z) - groundAt(x - 8, z)) > 4) continue;
-    const w = 8 + hash(i, 3) * 10, d = 7 + hash(i, 5) * 8, h = 5 + hash(i, 7) * (r < t.r * .3 ? 12 : 5);
+    if (g < 1.5 || runwayAt(x, z, 80, 200) || Math.abs(groundAt(x + 8, z) - groundAt(x - 8, z)) > 4) continue;
+    const core = r < t.r * .3, w = 8 + hash(i, 3) * (big && core ? 22 : 10), d = 7 + hash(i, 5) * (big && core ? 18 : 8), h = 5 + hash(i, 7) * (core ? (big ? 28 : 12) : 5);
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash(i, 9) * Math.PI);
     sc.set(w, h, d); p.set(x, g + h / 2 - .5, z); m.compose(p, q, sc); walls.setMatrixAt(k, m);
     c.set(['#f2efe6', '#e8e0cc', '#c9b48a', '#a8432f', '#f5f5f0'][i % 5]); walls.setColorAt(k, c);
@@ -384,14 +496,17 @@ for (const t of MAP.towns) {
   }
   walls.count = roofs.count = k; scene.add(walls, roofs);
 }
-// Skyer
+// Skyer (instansar, spreidde over heile kartet)
 {
-  const cm = new THREE.MeshLambertMaterial({ color: '#f4f6f8', flatShading: true, transparent: true, opacity: .92 }), g = new THREE.IcosahedronGeometry(1, 1);
-  for (let i = 0; i < 45; i++) {
-    const cl = new THREE.Group(), cx = (hash(i, 91) - .5) * 20000, cz = (hash(i, 37) - .5) * 20000;
-    for (let j = 0; j < 6; j++) { const b = new THREE.Mesh(g, cm), r = 90 + hash(i * 7, j) * 120; b.scale.set(r * 1.6, r * .7, r); b.position.set((hash(j, i) - .5) * 400, hash(i, j * 3) * 60, (hash(j * 5, i) - .5) * 250); cl.add(b); }
-    cl.position.set(cx, 1300 + hash(i, 3) * 500, cz); scene.add(cl);
+  const N = 1500, cm = new THREE.MeshLambertMaterial({ color: '#f4f6f8', flatShading: true, transparent: true, opacity: .92 });
+  const cl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), cm, N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  for (let k = 0; k < N; k++) {
+    const i = Math.floor(k / 6), j = k % 6, r = 90 + hash(i * 7, j) * 120;
+    const cx = WORLD.x0 + hash(i, 91) * (NX - 1) * CELL, cz = WORLD.z0 + hash(i, 37) * (NZ - 1) * CELL, cy = 1300 + hash(i, 3) * 500;
+    p.set(cx + (hash(j, i) - .5) * 400, cy + hash(i, j * 3) * 60, cz + (hash(j * 5, i) - .5) * 250); s.set(r * 1.6, r * .7, r);
+    m.compose(p, q, s); cl.setMatrixAt(k, m);
   }
+  scene.add(cl);
 }
 
 /* ---------- Flyet: Gloster Gladiator (enkel modell) ---------- */
@@ -460,12 +575,12 @@ function updateGuns(dt, Zdir) {
 }
 
 /* ---------- Øvingsbomber og blink ---------- */
-const TGT = new THREE.Vector3(MAP.tgt[0], FIELD_H, MAP.tgt[1]), BOMBS = 6;
+const TGT = new THREE.Vector3(), BOMBS = 6, tgtRings = new THREE.Group(); scene.add(tgtRings);
 {
   const rings = [[0, 3.5, '#f2efe6'], [3.5, 10, '#c8321e'], [10, 18, '#f2efe6'], [18, 26, '#c8321e'], [26, 34, '#f2efe6']];
   for (const [r0, r1, c] of rings) {
     const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48), new THREE.MeshLambertMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
-    m.rotation.x = -Math.PI / 2; m.position.set(TGT.x, FIELD_H + .12, TGT.z); scene.add(m);
+    m.rotation.x = -Math.PI / 2; m.position.y = .12; tgtRings.add(m);
   }
 }
 const bombGeo = new THREE.CylinderGeometry(.16, .16, 1.1, 8); bombGeo.rotateX(Math.PI / 2);
@@ -512,6 +627,7 @@ function updateBombs(dt) {
 
 /* ---------- Poeng ---------- */
 let score = 0, best = 0, bumpT = 0;
+const visited = {};
 const tally = { avgang: 0, landing: 0, bombe: 0, skyt: 0, krasj: 0 };
 try { best = +localStorage.getItem('fornebu1940_rekord') || 0; } catch (e) { }
 function drawScore() { $('scVal').textContent = score.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' '); $('scBest').textContent = 'Rekord ' + best.toLocaleString('nb-NO').replace(/[,\u00a0\u202f]/g, ' '); }
@@ -532,7 +648,7 @@ drawScore();
 /* ---------- Oppdraget ---------- */
 const MISSION = [
   { k: 'avgang', t: 'Avgang', hint: 'full gass og ta av frå rullebana.' },
-  { k: 'bombe', t: 'Treff blinken', hint: 'bombeblinken ligg ' + MAP.tgtTxt + '. Kom lågt og rett inn, og slepp med V.' },
+  { k: 'bombe', t: 'Treff blinken', hint: '' },
   { k: 'ballong', t: 'Ballong', hint: 'dei oransje ballongane heng rundt flyplassen. Skyt med mellomrom.' },
   { k: 'slep', t: 'Slepemål', hint: 'det gule slepeflyet sirklar over flyplassen i om lag 400 m. Kom inn frå sida mot slepemålet bak.' },
   { k: 'landing', t: 'Land til slutt', hint: 'alt anna er klart – land mjukt på rullebana!' }];
@@ -554,7 +670,7 @@ const balloons = [], balMat = new THREE.MeshLambertMaterial({ color: '#f0a530' }
 const tetherMat = new THREE.LineBasicMaterial({ color: '#3a3a36', transparent: true, opacity: .55 });
 function placeBalloon(b) {
   const a = Math.random() * Math.PI * 2, r = 900 + Math.random() * 1700;
-  const x = Math.cos(a) * r, z = Math.sin(a) * r, g = Math.max(groundAt(x, z), 0);
+  const x = BASE.cx + Math.cos(a) * r, z = BASE.cz + Math.sin(a) * r, g = Math.max(groundAt(x, z), 0);
   b.base.set(x, g + 120 + Math.random() * 260, z); b.g = g; b.alive = true; b.respawn = 0; b.grp.visible = true;
 }
 for (let i = 0; i < 6; i++) {
@@ -566,8 +682,8 @@ for (let i = 0; i < 6; i++) {
 }
 // Slepefly med slepemål som sirklar over flyplassen
 const TOW_R = 900, TOW_V = 45;
-let towAlt = 0; for (let a = 0; a < Math.PI * 2; a += .05) towAlt = Math.max(towAlt, groundAt(Math.cos(a) * TOW_R, Math.sin(a) * TOW_R));
-towAlt = Math.max(towAlt + 180, 380);
+let towAlt = 400;
+function calcTowAlt() { let m = 0; for (let a = 0; a < Math.PI * 2; a += .05) m = Math.max(m, groundAt(BASE.cx + Math.cos(a) * TOW_R, BASE.cz + Math.sin(a) * TOW_R)); towAlt = Math.max(m + 180, 380); }
 const tug = new THREE.Group();
 {
   const m = new THREE.MeshStandardMaterial({ color: '#d8c25a', roughness: .6 }), d = new THREE.MeshStandardMaterial({ color: '#333', roughness: .7 });
@@ -583,7 +699,7 @@ sleeveTip.rotation.x = Math.PI / 2; sleeveTip.position.z = -4.6; sleeve.add(slee
 const towLine = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), tetherMat);
 scene.add(tug, sleeve, towLine);
 const tow = { th: Math.random() * 6, sleeveAlive: true, respawn: 0 }, towTmp = new THREE.Vector3(), segA = new THREE.Vector3(), segB = new THREE.Vector3();
-function towPos(th, back, out) { const a = th - back / TOW_R; return out.set(Math.cos(a) * TOW_R, towAlt - back * .08, Math.sin(a) * TOW_R); }
+function towPos(th, back, out) { const a = th - back / TOW_R; return out.set(BASE.cx + Math.cos(a) * TOW_R, towAlt - back * .08, BASE.cz + Math.sin(a) * TOW_R); }
 function segHit(p0, p1, c, r) {               // treff kula mellom p0 og p1 sfæren (c, r)?
   segA.subVectors(p1, p0); const L2 = segA.lengthSq(); if (L2 < 1e-6) return p0.distanceTo(c) < r;
   const t = THREE.MathUtils.clamp(segB.subVectors(c, p0).dot(segA) / L2, 0, 1);
@@ -699,8 +815,10 @@ let state = 'menu', camMode = 0, paused = false;
 const CAMS = ['Jakt', 'Cockpit', 'Tårn'];
 
 function reset() {
-  S.pos.set(0, FIELD_H + 1.9, RWY_LEN / 2 - 60); S.vel.set(0, 0, 0); S.w.set(0, 0, 0);
-  S.quat.setFromAxisAngle(new THREE.Vector3(1, 0, 0), TAIL_DOWN);
+  const r = BASE.r, sg = BASE.end === 'le' ? 1 : -1, hdg = (r.hdg + (sg < 0 ? 180 : 0)) * Math.PI / 180;
+  S.pos.set(r.x - sg * r.dx * (r.len / 2 - 60), r.elev + 1.9, r.z - sg * r.dz * (r.len / 2 - 60)); S.vel.set(0, 0, 0); S.w.set(0, 0, 0);
+  S.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -hdg).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), TAIL_DOWN));
+  camPos.copy(S.pos).add(tmp.set(-Math.sin(hdg) * 17, 4.5, Math.cos(hdg) * 17));
   S.thr = 0; S.onGround = true; S.crashed = false; S.flewFor = 0; S.maxAgl = 0; S.phase = 'takeoff'; S.toPending = false; S.toScored = false; S.engineOn = true; drawEng();
   done = {}; renderTasks();
   $('crash').style.display = 'none'; clearGuns(); clearBombs(); clearFx(); settle();
@@ -712,7 +830,7 @@ function settle() {                     // legg hjula på bakken
 
 /* ---------- Fysikk ---------- */
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), F = new THREE.Vector3(), tmp = new THREE.Vector3(), dq = new THREE.Quaternion();
-const onRunway = (x, z) => Math.abs(x) < RWY_W / 2 + 4 && Math.abs(z) < RWY_LEN / 2 + 10;
+const onRunway = (x, z) => runwayAt(x, z);
 function crash(why) {
   S.crashed = true; state = 'crashed'; $('crTitle').textContent = 'Krasj!'; $('crTxt').textContent = why;
   $('warn').style.display = 'none';
@@ -783,24 +901,29 @@ function step(dt) {
     if (!S.onGround) {
       const vs = v.y, bank = Math.abs(Math.asin(THREE.MathUtils.clamp(X.y, -1, 1))) * 57.3;
       const slope = Math.hypot(groundAt(wp.x + 5, wp.z) - groundAt(wp.x - 5, wp.z), groundAt(wp.x, wp.z + 5) - groundAt(wp.x, wp.z - 5)) / 10;
-      if (gH < 0) return crash('Du landa i sjøen. ' + MAP.sea);
+      if (gH < 0) return crash('Du landa i sjøen. Det er kaldt å bade i desember …');
       if (vs < -6) return crash(`For hardt nedslag: ${(-vs).toFixed(1)} m/s. Prøv å kome ned med under 3 m/s.`);
       if (bank > 20) return crash('For mykje krengning ved landing.');
       if (slope > .18 && spd > 8) return crash('Terrenget var for bratt til å lande på.');
-      S.onGround = true; S.toPending = false;
+      S.onGround = true; S.toPending = false; S.welcome = false;
       if (S.toScored) {                                   // poeng berre éin gong per avgang (ikkje for sprett)
         S.toScored = false; tally.landing++;
         const rwOk = onRunway(wp.x, wp.z);
         let lp = vs > -1.5 ? 300 : vs > -3 ? 150 : 50, ll = vs > -1.5 ? 'Mjuk landing' : vs > -3 ? 'Grei landing' : 'Hard landing';
         if (!rwOk) { lp = Math.round(lp / 2); ll += ' (utanfor banen)'; }
         addPts(lp, ll);
-        const fromThr = v.z < 0 ? RWY_LEN / 2 - wp.z : wp.z + RWY_LEN / 2;
-        if (rwOk && fromThr > 0 && fromThr < 400) addPts(100, 'Presis landing');
+        if (rwOk) {
+          const al = (wp.x - rwOk.x) * rwOk.dx + (wp.z - rwOk.z) * rwOk.dz, fwd = v.x * rwOk.dx + v.z * rwOk.dz > 0;
+          const fromThr = fwd ? al + rwOk.len / 2 : rwOk.len / 2 - al;
+          if (fromThr > 0 && fromThr < 400) addPts(100, 'Presis landing');
+          const ap = apByIcao(rwOk.icao);
+          if (ap !== BASE && !visited[ap.icao]) { visited[ap.icao] = true; addPts(300, 'Langtur til ' + ap.short); showMsg(`Velkomen til ${ap.name}!`, 4500); S.welcome = true; }
+        }
       }
       if (S.flewFor > 4) {
         const rating = vs > -1.5 ? 'Mjuk landing!' : vs > -3 ? 'Grei landing.' : 'Hard landing – men flyet heldt.';
         const where = onRunway(wp.x, wp.z) ? '' : ' (utanfor banen)';
-        showMsg(`${rating}${where}<br><small style="font-size:.6em">${(-vs).toFixed(1)} m/s ned · ${Math.round(spd * 3.6)} km/t</small>`, 4000);
+        if (!S.welcome) showMsg(`${rating}${where}<br><small style="font-size:.6em">${(-vs).toFixed(1)} m/s ned · ${Math.round(spd * 3.6)} km/t</small>`, 4000);
         if (onRunway(wp.x, wp.z) && othersDone() && !done.landing) {
           markTask('landing'); addPts(500, 'Heile oppdraget fullført!');
           showMsg('Oppdraget er fullført!<br><small style="font-size:.6em">Godt flyge – rull ut og bremse (B)</small>', 5000);
@@ -826,7 +949,7 @@ function step(dt) {
   S.maxAgl = Math.max(S.maxAgl, agl);
   if (S.toPending && !S.onGround && agl > 40) { S.toPending = false; S.toScored = true; tally.avgang++; addPts(100, 'Avgang'); markTask('avgang'); }
 
-  if (Math.abs(S.pos.x) > SIZE / 2 - 1000 || Math.abs(S.pos.z) > SIZE / 2 - 1000) showMsg('Du er ved kanten av kartet – snu!', 1200);
+  if (S.pos.x < WORLD.x0 + 1500 || S.pos.x > WORLD.x0 + (NX - 1) * CELL - 1500 || S.pos.z < WORLD.z0 + 1500 || S.pos.z > WORLD.z0 + (NZ - 1) * CELL - 1500) showMsg('Du er ved kanten av kartet – snu!', 1200);
 }
 
 /* ---------- Input ---------- */
@@ -962,7 +1085,7 @@ function updateCamera(dt) {
     camera.position.copy(tmp.set(0, 1.02, .75).applyQuaternion(S.quat).add(S.pos));
     camera.quaternion.copy(S.quat); camera.fov = 75;
   } else {
-    camera.position.set(70, FIELD_H + 18, 250); camera.up.set(0, 1, 0); camera.lookAt(S.pos);
+    const r = BASE.r; camera.position.set(r.x + r.nx * (r.w / 2 + 70) * BASE.apron + r.dx * 250, r.elev + 18, r.z + r.nz * (r.w / 2 + 70) * BASE.apron + r.dz * 250); camera.up.set(0, 1, 0); camera.lookAt(S.pos);
     camera.fov = THREE.MathUtils.clamp(2200 / Math.max(30, camera.position.distanceTo(S.pos)) * 6, 4, 60);
   }
   if (shake > 0) camera.position.add(rnd.set(rr(), rr(), rr()).multiplyScalar(shake * shake * 1.6));
@@ -987,18 +1110,61 @@ let hudT = 0;
 function updateHud(dt) {
   if ((hudT -= dt) > 0) return; hudT = .1;
   const agl = S.pos.y - Math.max(groundAt(S.pos.x, S.pos.z), 0) - 1.6;
-  const hdg = (Math.round(THREE.MathUtils.radToDeg(Math.atan2(Z.x, -Z.z)) + MAP.hdgOff + 360) % 360) || 360;
+  const hdg = (Math.round(THREE.MathUtils.radToDeg(Math.atan2(Z.x, -Z.z)) + 360) % 360) || 360;
   $('hSpd').textContent = Math.round(S.vel.length() * 3.6);
   $('hAlt').textContent = Math.max(0, Math.round(agl));
   $('hVs').textContent = (S.vel.y >= 0 ? '+' : '') + S.vel.y.toFixed(1);
   $('hThr').textContent = Math.round(S.thr * 100);
   $('hHdg').textContent = String(hdg).padStart(3, '0');
+  const n = navInfo();
+  $('navLine').textContent = `Navigasjon${coarse ? ' (trykk for å byte)' : ' (T)'}: ${n.a.name} · ${(n.d / 1000).toFixed(n.d < 10000 ? 1 : 0).replace('.', ',')} km · kurs ${String(n.brg).padStart(3, '0')}°` + (n.d > 3000 ? ` · ca. ${Math.max(1, Math.round(n.min))} min` : '');
   $('warn').style.display = S.stalled && state === 'fly' ? 'block' : 'none';
   $('thrK').style.bottom = `calc(${S.thr * 100}% - ${S.thr * 34}px)`;
   $('stkK').style.transform = `translate(${touch.sx * 50}px,${touch.sy * 50}px)`;
 }
 function resize() { const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(host);
+
+/* Startflyplass og navigasjon */
+let navTarget = AIRPORTS[(AIRPORTS.indexOf(BASE) + 1) % AIRPORTS.length];
+function setBase(a) {
+  BASE = a;
+  try { localStorage.setItem('flysim_start', a.id); } catch (e) { }
+  try { history.replaceState(null, '', '#' + a.id); } catch (e) { }
+  TGT.set(a.tgt[0], a.elev, a.tgt[1]); tgtRings.position.copy(TGT);
+  const tgtTxt = a.tgtSide + ' for rullebana';
+  MISSION[1].hint = 'bombeblinken ligg ' + tgtTxt + '. Kom lågt og rett inn, og slepp med V.';
+  $('mTgt').textContent = 'Bombeblinken ligg ' + tgtTxt + ' på ' + a.short + '. Kom lågt og rett inn, og slepp litt før blinken, for bomba held fram framover.';
+  $('goalTxt').textContent = 'Ta av frå ' + a.short + ', treff bombeblinken, skyt ned ein ballong og slepemålet – og land trygt på ei rullebane til slutt.';
+  calcTowAlt(); for (const b of balloons) placeBalloon(b); tow.sleeveAlive = true; sleeve.visible = true;
+  for (const b of document.querySelectorAll('.maps button')) b.classList.toggle('on', b.dataset.ap === a.id);
+  if (navTarget === a) navTarget = AIRPORTS[(AIRPORTS.indexOf(a) + 1) % AIRPORTS.length];
+}
+function cycleNav() { navTarget = AIRPORTS[(AIRPORTS.indexOf(navTarget) + 1) % AIRPORTS.length]; hudT = 0; }
+$('navLine').addEventListener('click', cycleNav);
+addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat) cycleNav(); });
+for (const b of document.querySelectorAll('.maps button')) b.addEventListener('click', () => {
+  const a = AIRPORTS.find(x => x.id === b.dataset.ap); if (!a || a === BASE) return;
+  setBase(a); reset(); camera.position.copy(camPos); updateTiles(0, true); if (state !== 'menu') state = 'fly';
+});
+function navInfo() {
+  const a = navTarget, dx = a.cx - S.pos.x, dz = a.cz - S.pos.z, d = Math.hypot(dx, dz);
+  const brg = (Math.round(THREE.MathUtils.radToDeg(Math.atan2(dx, -dz)) + 360) % 360) || 360;
+  const min = d / Math.max(S.vel.length(), 85) / 60;
+  return { a, d, brg, min };
+}
+const nP = new THREE.Vector3();
+function updateNavMarker() {
+  const el = $('nmark'), n = navInfo();
+  if (state !== 'fly' || n.d < 1500) { el.style.display = 'none'; return; }
+  nP.set(n.a.cx, n.a.elev + 70, n.a.cz).project(camera);
+  let x = nP.x, y = nP.y; const behind = nP.z > 1;
+  if (behind) { x = -x; y = -y; if (Math.hypot(x, y) < .01) y = -1; }
+  const m = Math.max(Math.abs(x) / .9, Math.abs(y) / .8);
+  if (behind || m > 1) { x /= m; y /= m; }
+  el.textContent = n.a.short + ' · ' + (n.d / 1000).toFixed(n.d < 10000 ? 1 : 0).replace('.', ',') + ' km';
+  el.style.display = 'flex'; el.style.left = ((x + 1) / 2 * host.clientWidth) + 'px'; el.style.top = ((1 - y) / 2 * host.clientHeight) + 'px';
+}
 
 $('bGo').addEventListener('click', () => { $('menu').style.display = 'none'; if (!ac) initSound(); ac && ac.resume && ac.resume(); state = 'fly'; showMsg(coarse ? 'Dra gass-spaken til venstre opp' : 'Gje gass med W', 2500); });
 $('bAgain').addEventListener('click', () => { reset(); state = 'fly'; });
@@ -1009,8 +1175,8 @@ $('bSnd').addEventListener('click', toggleSound);
 $('bEng').addEventListener('click', () => { if (state === 'fly') toggleEngine(); });
 
 /* ---------- Namnelappar ---------- */
-const LBL_MAX = { by: 14000, stad: 6000, fjell: 16000, øy: 16000, sjø: 9000 }, LBL_UP = { by: 45, stad: 30, fjell: 30, øy: 140, sjø: 15 };
-const labels = MAP.labels.map(l => {
+const LBL_MAX = { by: 32000, stad: 9000, fjell: 20000, øy: 26000, sjø: 16000, flyplass: 45000 }, LBL_UP = { by: 60, stad: 30, fjell: 30, øy: 160, sjø: 15, flyplass: 70 };
+const labels = [...LABELS, ...AIRPORTS.map(a => ({ n: a.name, t: 'flyplass', x: a.cx, z: a.cz }))].map(l => {
   const el = document.createElement('div'); el.className = 'lbl ' + l.t; el.textContent = l.n; $('labels').appendChild(el);
   const g = l.t === 'sjø' ? 0 : Math.max(groundAt(l.x, l.z), 0);
   return { ...l, el, p: new THREE.Vector3(l.x, g + LBL_UP[l.t], l.z), hid: false, vis: false };
@@ -1032,23 +1198,25 @@ function updateLabels(dt) {
   camera.updateMatrixWorld();
   for (const l of labels) {
     const d = cam.distanceTo(l.p), max = LBL_MAX[l.t];
-    let show = showNames && state !== 'menu' && d < max && d > 120;
+    let show = showNames && state !== 'menu' && d < max && d > (l.t === 'flyplass' ? 2500 : 120);
     if (show) { lP.copy(l.p).project(camera); if (lP.z > 1 || Math.abs(lP.x) > 1.1 || Math.abs(lP.y) > 1.1) show = false; }
     if (show && checkOcc) {                         // skjult bak fjell?
       l.hid = false;
-      for (let k = 1; k < 14; k++) { lQ.lerpVectors(cam, l.p, k / 14); if (lQ.y < groundAt(lQ.x, lQ.z) + 3) { l.hid = true; break; } }
+      const ns = Math.min(40, 8 + Math.round(d / 1500));
+      for (let k = 1; k < ns; k++) { lQ.lerpVectors(cam, l.p, k / ns); if (lQ.y < groundAt(lQ.x, lQ.z) + 3) { l.hid = true; break; } }
     }
     if (show && l.hid) show = false;
     if (show !== l.vis) { l.el.style.display = show ? 'flex' : 'none'; l.vis = show; }
     if (!show) continue;
-    const sc = THREE.MathUtils.clamp(1.25 - d / 18000, .8, 1.2);
+    const sc = THREE.MathUtils.clamp(1.25 - d / 30000, .75, 1.2);
     l.el.style.opacity = Math.min(1, (max - d) / (max * .25)).toFixed(2);
     l.el.style.transform = `translate(${((lP.x + 1) / 2 * W).toFixed(1)}px,${((1 - lP.y) / 2 * Hh).toFixed(1)}px) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
   }
 }
 
 /* ---------- Hovudløkke ---------- */
-reset(); resize();
+setBase(BASE); reset(); resize(); camera.position.copy(camPos); updateTiles(0, true);
+$('bGo').disabled = false; $('bGo').textContent = 'Start motoren';
 let last = performance.now(), acc = 0; const DT = 1 / 120;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -1066,13 +1234,14 @@ function frame(now) {
   plane.userData.prop.rotation.z += rpm * 70 * dt; plane.userData.disc.material.opacity = rpm * .35;
   const gy = Math.max(groundAt(S.pos.x, S.pos.z), 0), agl = S.pos.y - gy;
   shadow.visible = agl < 250; shadow.position.set(S.pos.x, gy + .15, S.pos.z); shadow.scale.setScalar(1 + agl / 120); shadow.material.opacity = .28 * (1 - agl / 250);
-  updateCamera(dt); updateHud(dt); updateMarker(); updateLabels(dt);
+  updateCamera(dt); updateTiles(dt); water.position.set(camera.position.x, 0, camera.position.z);
+  updateHud(dt); updateMarker(); updateNavMarker(); updateLabels(dt);
   if (msgT > 0 && (msgT -= dt * 1000) <= 0) $('msg').style.opacity = 0;
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__sim = { S, inp, keys, get state() { return state; }, setPaused(v) { paused = v; }, run(n) { for (let i = 0; i < n && state === 'fly'; i++) step(DT); }, reset() { reset(); state = 'fly'; }, get score() { return score; }, tally, balloons, tow, sleeve, tug, bullets, get done() { return done; } };
+window.__sim = { S, inp, keys, get state() { return state; }, setPaused(v) { paused = v; }, run(n) { for (let i = 0; i < n && state === 'fly'; i++) step(DT); }, reset() { reset(); state = 'fly'; }, get score() { return score; }, tally, balloons, tow, sleeve, tug, bullets, get done() { return done; }, AIRPORTS, RUNWAYS, get base() { return BASE; }, setBase(id) { setBase(AIRPORTS.find(a => a.id === id)); reset(); camera.position.copy(camPos); updateTiles(0, true); }, groundAt, runwayAt, visited, tiles, renderer };
 }
 </script>
 </body>

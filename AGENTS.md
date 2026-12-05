@@ -4,7 +4,7 @@ Denne fila gjeld for alle KI-verktøy som arbeider i repoet (Claude Code, Antigr
 
 ## Prosjektet
 
-Flysimulator i nettlesaren: ein Gloster Gladiator (biplan frå 1940) med avgang, landing, skyting, øvingsbomber, poeng og oppdragsliste. To kart: **Fornebu 1940** (oppdikta terreng) og **Sørstokken · Stord** (ekte terreng frå Kartverket). Eigar: Frode (GitHub: Frodolini), IT-lærar ved Stord vgs.
+Flysimulator i nettlesaren: ein Gloster Gladiator (biplan frå 1940) med avgang, landing, skyting, øvingsbomber, poeng og oppdragsliste. Eitt kart i ekte storleik over Vestlandet frå Bergen til Sandnes (terreng frå Kartverket), med fire flyplassar: Sørstokken (Stord), Flesland (Bergen), Karmøy (Haugesund) og Sola (Stavanger). Flytida mellom dei skal vere realistisk. Eigar: Frode (GitHub: Frodolini), IT-lærar ved Stord vgs.
 
 Neste store steg er fleirspelar på LAN med Node.js og WebSocket (sjå «Vegen vidare»).
 
@@ -15,8 +15,8 @@ Neste store steg er fleirspelar på LAN med Node.js og WebSocket (sjå «Vegen v
 | Fil | Innhald |
 |---|---|
 | `index.html` | Heile spelet: HTML, CSS og JavaScript i éi fil |
-| `stord.txt` | Høgdedata for Stord: 481 × 481 Int16 i halvmeter, base64, rader = z, kolonnar = x |
-| `tools/lag_stord_terreng.py` | Lagar `stord.txt` på nytt frå Kartverket sin WCS |
+| `vestland.bin` | Terreng: 721 × 1871 Int16 i halvmeter (little-endian), rader = z, kolonnar = x, 100 m rutenett |
+| `tools/lag_vestland_terreng.py` | Lagar `vestland.bin` på nytt frå Kartverket sin WCS |
 
 ## Absolutte reglar
 
@@ -33,22 +33,29 @@ Neste store steg er fleirspelar på LAN med Node.js og WebSocket (sjå «Vegen v
 
 Skriptet er ein ES-modul pakka i `{ … }`. Seksjonane er merka `/* ---------- Namn ---------- */`, i denne rekkjefølgja:
 
-Konstantar → Kart → Terreng → Scene → Flyet → Våpen → Øvingsbomber og blink → Poeng → Oppdraget → Skytemål → Krasj → Tilstand → Fysikk → Input → Lyd → Kamera, UI → Namnelappar → Hovudløkke.
+Konstantar → Verda → Terreng → Scene → Flyet → Våpen → Øvingsbomber og blink → Poeng → Oppdraget → Skytemål → Krasj → Tilstand → Fysikk → Input → Lyd → Kamera, UI → Namnelappar → Hovudløkke.
 
 ### Koordinatar og einingar
 
 - SI-einingar: meter, sekund, kg, newton.
-- Three.js-aksar: **+Y opp, −Z framover (flynasa), +X høgre.**
-- **Rullebana ligg alltid langs Z-aksen med midten i origo.** Start ved `z = RWY_LEN/2 − 60` med nasa mot −Z.
-- På Stord er terrenget rotert slik at −Z peikar langs rullebane 33. `MAP.hdgOff` (324,8°) gjer om spelkurs til sann kurs på instrumentet.
+- Three.js-aksar: **+Y opp, −Z framover på flyet (nasa), +X høgre.**
+- Verda: lokal transversal Mercator (lat 59,59°, lon 5,42°). **x = aust, z = sør, nord er −Z** (tilnærma sann nord, så kursinstrumentet treng inga korreksjon).
+- `WORLD` gir rutenettet: `x0 = −36000`, `z0 = −97000`, `cell = 100`, `nx = 721`, `nz = 1871`.
 
-### Kart (`MAPS`)
+### Verda (`RUNWAYS`, `AIRPORTS`, `LABELS`, `TOWNS`)
 
-`MAP` blir vald frå `location.hash` (`#fornebu` / `#sorstokken`) eller frå `localStorage`. Kartbyte lastar sida på nytt. Felt: `fieldH`, `rwyLen`, `rwyW`, `hdgOff`, `tgt` (bombeblink), `towns` (hus), `labels` (stadnamn frå Kartverket), `size`/`seg` (terrengrutenett), `fog`, tekstar. Nytt kart = ny oppføring i `MAPS`, pluss eventuelle data.
+- `RUNWAYS`: senter (`x`, `z`), `len`, `w`, `hdg` (sann kurs frå `le` mot `he`), `elev`. Ved oppstart får kvar bane einingsvektorane `dx/dz` (langs banen) og `nx/nz` (til høgre).
+- `AIRPORTS`: `id` (brukt i `#hash` og `localStorage`), namn, `rw` (indeks til startbana), `end` (`'le'` eller `'he'`: kva bane ein startar frå), `tgt` (bombeblink), `tgtSide`, `apron` (+1/−1: kva side forplass og hangarar ligg på).
+- `BASE` er startflyplassen. `setBase(a)` flyttar blink, ballongar og slepefly dit. Måla ligg alltid ved startflyplassen.
+- `runwayAt(x, z)` gir bana punktet ligg på, eller `null`. Bruk denne, ikkje faste aksar.
+- Nye flyplassar: legg til bane i `RUNWAYS` og flyplass i `AIRPORTS`. Bana blir flata ut og teikna automatisk. Blinken bør liggje på flatt land 250–550 m frå banen.
 
-- `heightFn(x, z)` gir terrenghøgd for å byggje meshen. På Stord: bilineært frå `SDATA` + utflating av bane, forplass og blink.
-- `groundAt(x, z)` gir høgda **nøyaktig slik meshen er triangulert**. Bruk denne til kollisjon og plassering.
-- Sjø: høgd < 0. Vassflata ligg på y = 0.
+### Terreng
+
+- `H` (Float32Array) er høgdene etter utflating av baner, forplassar og blinkar. `RAW` er rådata frå fila, og `FIELD` merkjer flyplassområde.
+- `groundAt(x, z)` gir høgda **nøyaktig slik terrengrutene er triangulerte**. Bruk denne til kollisjon og plassering.
+- Terrenget er delt i ruter på 64 × 64 celler. Alle har ein grov versjon (kvar 4. celle). Ruter nærare kameraet enn `HI_R` får full oppløysing, som blir bygd ved behov og kasta igjen. Skjørt langs kantane skjuler sprekker.
+- Sjø: høgd < 0. Vassflata ligg på y = 0 og følgjer kameraet. Innsjøar blir fargelagde der rådataa er heilt flate.
 
 ### Fysikk
 
@@ -65,23 +72,25 @@ Konstantar → Kart → Terreng → Scene → Flyet → Våpen → Øvingsbomber
 
 ### localStorage-nøklar
 
-Alle startar med `fornebu1940_`: `rekord`, `map`, `names`. Bruk alltid `try/catch`.
+`flysim_start` (startflyplass), `fornebu1940_rekord` og `fornebu1940_names` (eldre namn som er behaldne, så rekorden ikkje forsvinn). Bruk alltid `try/catch`.
 
 ### Testkrok
 
-`window.__sim` gir tilgang til `S`, `inp`, `run(n)` (køyrer n fysikksteg), `setPaused()`, `reset()`, `score`, `tally`, `done` og skytemåla. **Ikkje fjern han.** Han blir brukt til automatiske testar.
+`window.__sim` gir tilgang til `S`, `inp`, `run(n)` (køyrer n fysikksteg), `setPaused()`, `reset()`, `setBase(id)`, `base`, `AIRPORTS`, `RUNWAYS`, `groundAt`, `runwayAt`, `visited`, `tiles`, `renderer`, `score`, `tally`, `done` og skytemåla. **Ikkje fjern han.** Han blir brukt til automatiske testar.
 
 ## Køyring og testing
 
 ```bash
-python3 -m http.server 8000   # Stord-kartet krev webserver (fetch av stord.txt)
+python3 -m http.server 8000   # krev webserver (fetch av vestland.bin)
 ```
 
 Automatisk test med Playwright og headless Chrome:
 
 - Start-flagg: `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`
 - Headless gir låg biletrate, så sanntidstestar går seint. Test fysikk med `__sim.setPaused(true)` og `__sim.run(n)` i staden.
-- Sjekk alltid at konsollen er fri for feil, at begge karta lastar, og at avgang og landing verkar.
+- Sjekk alltid at konsollen er fri for feil, og at avgang og landing verkar på **alle fire** flyplassane (`__sim.setBase(id)`).
+- Sjekk at Stord–Bergen med autopilot i om lag 700 m og 75 % gass tek om lag 11–12 minutt.
+- Følg med på `renderer.info.render` (om lag 120 teiknekall og 250 000 trekantar er normalt).
 
 Etter endringar i fysikken: kontroller at Gladiatoren lettar ved om lag 130–140 km/t, og at ei mjuk innflyging (−1,5 m/s, ~145 km/t) gir godkjend landing.
 
@@ -89,13 +98,13 @@ Etter endringar i fysikken: kontroller at Gladiatoren lettar ved om lag 130–14
 
 - Korte commit-meldingar på nynorsk, i notid: «Legg til …», «Rett …».
 - Éin funksjon per commit når det går an.
-- Ikkje commit genererte mellombelsfiler (`*.tif`, `stord.bin`).
+- Ikkje commit genererte mellombelsfiler (`*.tif`). `vestland.bin` skal berre endrast via skriptet i `tools/`.
 
 ## Vegen vidare (fleirspelar på LAN)
 
 Planlagd arkitektur:
 
-- **Server:** Node.js + `ws` på éin port. Serveren sender òg ut `index.html` og `stord.txt`, så elevane opnar `http://server-ip:3000`. Skal kunne køyre på Proxmox (LXC/Docker) eller ein vanleg PC.
+- **Server:** Node.js + `ws` på éin port. Serveren sender òg ut `index.html` og `vestland.bin`, så elevane opnar `http://server-ip:3000`. Skal kunne køyre på Proxmox (LXC/Docker) eller ein vanleg PC.
 - **Klienten styrer sitt eige fly** og sender `state` (pos, quat, vel, thr, skyt) 20 gonger/s.
 - **Serveren eig felles ting:** slepefly, ballongar, poengtavle, skade. Første treff vinn.
 - **Andre fly** blir viste med om lag 100 ms interpolasjon.
