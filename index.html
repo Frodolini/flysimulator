@@ -142,14 +142,18 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
 .maps button.on{border-color:var(--green);background:#e6f1e2;color:var(--green2)}
 .maps button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
 .maps.lvl{grid-template-columns:repeat(4,1fr);margin-top:4px}
+.maps.fly{margin-top:4px}
 .maps.lvl button{font-size:15px;min-height:40px;padding:0 2px}
 .lvlH{margin:10px 0 0;font:700 15px "Barlow Condensed";color:#3a382f}
 </style>
 <div class="ovl" id="menu">
   <div class="card">
     <h2 id="mH2">Vestlandet – frå Bergen til Sola</h2>
+    <p class="lvlH">Fly</p>
+    <div class="maps fly" role="group" aria-label="Vel fly"><button data-fly="gladiator">Gloster Gladiator</button><button data-fly="spitfire">Supermarine Spitfire</button></div>
+    <p class="lvlH">Startflyplass</p>
     <div class="maps" role="group" aria-label="Vel startflyplass"><button data-ap="sorstokken">Sørstokken · Stord</button><button data-ap="bergen">Flesland · Bergen</button><button data-ap="haugesund">Karmøy · Haugesund</button><button data-ap="stavanger">Sola · Stavanger</button></div>
-    <p id="mIntro">Du sit i ein Gloster Gladiator. Vel startflyplass. Kartet dekkjer kysten frå Bergen til Sandnes i ekte storleik, laga frå Kartverket sine høgdedata: Stord–Bergen tek om lag ti minutt, Stord–Sola nesten tjue. Oppdraget: ta av, treff bombeblinken ved banen, skyt ned ein øvingsballong og slepemålet bak det gule slepeflyet – og land trygt til slutt. Landar du på ein annan flyplass, får du langturpoeng.</p>
+    <p id="mIntro">Vel fly og startflyplass. Gladiatoren er ein snill og sein biplan. Spitfiren er mykje raskare og kvikkare, men treng lengre fart før avgang og landing. Kartet dekkjer kysten frå Bergen til Sandnes i ekte storleik, laga frå Kartverket sine høgdedata: Stord–Bergen tek om lag ti minutt, Stord–Sola nesten tjue. Oppdraget: ta av, treff bombeblinken ved banen, skyt ned ein øvingsballong og slepemålet bak det gule slepeflyet – og land trygt til slutt. Landar du på ein annan flyplass, får du langturpoeng.</p>
     <p class="lvlH">Fiendefly (F) – dukkar opp når du er i lufta</p>
     <div class="maps lvl" role="group" aria-label="Fiendefly"><button data-lvl="0">Av</button><button data-lvl="1">Lett</button><button data-lvl="2">Middels</button><button data-lvl="3">Vanskeleg</button></div>
     <div class="keys">
@@ -158,7 +162,7 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
       <span><kbd>←</kbd> <kbd>→</kbd></span><span>Rull venstre / høgre (styrer òg på bakken)</span>
       <span><kbd>A</kbd> <kbd>D</kbd></span><span>Sideror</span>
       <span><kbd>B</kbd></span><span>Bremse (hald inne)</span>
-      <span><kbd>Mellomrom</kbd></span><span>Skyt med dei fire maskingeværa (hald inne)</span>
+      <span><kbd>Mellomrom</kbd></span><span id="kGuns">Skyt med dei fire maskingeværa (hald inne)</span>
       <span><kbd>V</kbd></span><span>Slepp øvingsbombe (6 om bord, blir fylte opp når du står i ro på bakken)</span>
       <span><kbd>E</kbd></span><span>Slå motoren av / på</span>
       <span><kbd>F</kbd></span><span>Fiendefly: av / lett / middels / vanskeleg</span>
@@ -166,7 +170,7 @@ kbd{font:600 13px "Barlow Condensed";background:#fff;border:1px solid #bbb;borde
       <span><kbd>T</kbd></span><span>Byt navigasjonsmål (flyplass)</span>
       <span><kbd>C</kbd> <kbd>M</kbd> <kbd>R</kbd> <kbd>P</kbd></span><span>Kamera · lyd · ny start · pause</span>
     </div>
-    <p class="small">Tips: full gass, vent til om lag 140 km/t, trekk lett i stikka. Ved landing: under 150 km/t inn mot banen, liten søkk, og kom ned mjukt. Spelkontroll og berøringsskjerm fungerer òg.</p>
+    <p class="small"><span id="mTips">Tips: full gass, vent til om lag 140 km/t, trekk lett i stikka. Ved landing: under 150 km/t inn mot banen, liten søkk, og kom ned mjukt.</span> Spelkontroll og berøringsskjerm fungerer òg.</p>
     <p class="small" id="mTilt" hidden><b>Nettbrett:</b> trykk <b>VIPP</b> nede til venstre for å styre ved å vippe. Vipp til sidene for å rulle, og vipp toppen mot deg for å dra nasa opp. Midtstillinga er slik du held brettet når du slår det på, og ved Ny start. Slå gjerne på rotasjonslåsen.</p>
     <p class="small" id="mTgt">Bombeblinken ligg vest for rullebana, på nordre halvdel. Kom lågt og rett inn, og slepp litt før blinken, for bomba held fram framover.</p>
     <p class="small"><b>Fiendeflyet:</b> det raude merket viser kvar det er. Kom deg bak det og skyt, eller sving krapt når det kjem mot deg. Skot som treff deg gir skade – på 0 % fell du ned. Stå i ro på bakken, så blir flyet reparert.</p>
@@ -223,10 +227,15 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 if (coarse) document.documentElement.classList.add('coarse');
 
 /* ---------- Konstantar ---------- */
-const G = 9.81, MASS = 2450, WING = 30, CD0 = 0.022, K_IND = 0.07;
-const P_MAX = 500000, T_STATIC = 7200, A_STALL = 0.27;
-const WHEEL = new THREE.Vector3(0, -1.63, -2.2);   // hovudhjul (lokal)
-const TAIL_DOWN = 0.155;                         // ~9° nase opp med halehjulet nede
+const G = 9.81;
+// Flydata blir sette av setPlane() ut frå PLANES (sjå «Flyet»). Verdiane under er Gladiatoren.
+let MASS = 2450, WING = 30, CD0 = 0.022, K_IND = 0.07;
+let P_MAX = 500000, T_STATIC = 7200, A_STALL = 0.27, CL0 = 0.25;   // CL0: løft ved 0° (vengeprofilen)
+let WHEEL = new THREE.Vector3(0, -1.63, -2.2);     // hovudhjul (lokal)
+let TAIL_DOWN = 0.155;                           // ~9° nase opp med halehjulet nede
+let ROLL_R = 1.7, PITCH_R = 1.05, GUN_RATE = 18;   // rullrate, stamprate, skot per sekund
+let NOSE = new THREE.Vector3(0, -.2, -4.5), TIPS = [new THREE.Vector3(-4.9, -.5, -1.4), new THREE.Vector3(4.9, -.5, -1.4)];
+let COCKPIT = new THREE.Vector3(0, 1.02, .75);
 
 /* ---------- Verda: Vestlandet frå Bergen til Sandnes ---------- */
 // Lokal transversal Mercator (lat 59,59°, lon 5,42°). x = aust, z = sør, i meter. Nord er −Z.
@@ -563,12 +572,67 @@ function makePlane() {
   g.userData = { prop, disc };
   return g;
 }
-const plane = makePlane(); scene.add(plane);
+/* Supermarine Spitfire Mk I: lågvenge med elliptiske venger, kamuflasje og RAF-merke */
+function makeSpitfire() {
+  const g = new THREE.Group(), green = new THREE.MeshStandardMaterial({ color: '#4d5a36', roughness: .6, metalness: .15 });
+  const brown = new THREE.MeshStandardMaterial({ color: '#6e5838', roughness: .6, metalness: .15 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#232523', roughness: .7 }), glass = new THREE.MeshStandardMaterial({ color: '#8fb3c4', roughness: .15, metalness: .4, transparent: true, opacity: .75 });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  const ellipse = (a, b, depth) => {                  // flat ellipse i XZ-planet (a = halv breidd, b = halv lengd)
+    const s = new THREE.Shape(); s.absellipse(0, 0, a, b, 0, Math.PI * 2, false, 0);
+    const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 40 }); geo.rotateX(Math.PI / 2); geo.translate(0, depth / 2, 0); return geo;
+  };
+  const fus = new THREE.CylinderGeometry(.2, .52, 8.6, 14); fus.rotateX(Math.PI / 2); add(fus, green, 0, 0, .4);
+  const cowl = new THREE.CylinderGeometry(.5, .55, 1.6, 14); cowl.rotateX(Math.PI / 2); add(cowl, green, 0, .02, -3.9);
+  const spin = new THREE.ConeGeometry(.3, .7, 14); spin.rotateX(-Math.PI / 2); add(spin, dark, 0, .02, -5);
+  add(ellipse(5.6, 1.25, .16), green, 0, -.55, -1.4);                              // elliptisk venge
+  add(new THREE.BoxGeometry(3.2, .03, .9), brown, -2.1, -.46, -1.5); add(new THREE.BoxGeometry(2.4, .03, .8), brown, 2.6, -.46, -1.2);   // kamuflasje
+  add(ellipse(1.7, .5, .08), green, 0, .15, 4.2);                                  // haleflate
+  const fin = add(ellipse(.62, .55, .08), green, 0, .62, 4.35); fin.rotation.z = Math.PI / 2; fin.scale.set(1, 1, 1);
+  add(new THREE.SphereGeometry(.42, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, .38, -.6).scale.set(.9, .9, 2.2);
+  for (const x of [-4.2, 4.2]) for (const [r, c] of [[.6, '#1f3a8a'], [.25, '#b0102a']]) {          // RAF-merke (type B) oppå vengene
+    const d = add(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ color: c }), x * .82, -.46 + (.6 - r) * .02, -1.45); d.rotation.x = -Math.PI / 2;
+  }
+  for (const s of [-1, 1]) for (const [r, c] of [[.3, '#e2b300'], [.25, '#1f3a8a'], [.17, '#f2f2ee'], [.085, '#b0102a']]) {   // merke på flykroppen
+    const d = add(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }), s * (.33 + (.3 - r) * .03), 0, 1.6); d.rotation.y = s * Math.PI / 2;
+  }
+  const wh = new THREE.CylinderGeometry(.35, .35, .18, 14); wh.rotateZ(Math.PI / 2);
+  for (const x of [-1, 1]) { add(wh, dark, x, -1.35, -1.9); add(new THREE.BoxGeometry(.08, .85, .1), dark, x * .95, -.95, -1.9); }
+  const tw = new THREE.CylinderGeometry(.12, .12, .08, 10); tw.rotateZ(Math.PI / 2); add(tw, dark, 0, -.5, 4.4); add(new THREE.BoxGeometry(.05, .3, .05), dark, 0, -.35, 4.4);
+  const prop = new THREE.Group(); prop.position.set(0, .02, -4.95); g.add(prop);
+  for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.18, 1.5, .05), dark); b.position.y = .75; const arm = new THREE.Group(); arm.rotation.z = k * Math.PI * 2 / 3; arm.add(b); prop.add(arm); }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), new THREE.MeshBasicMaterial({ color: '#222', transparent: true, opacity: 0, depthWrite: false }));
+  disc.position.z = -5.0; g.add(disc);
+  g.userData = { prop, disc };
+  return g;
+}
+// Flytypar. botK skalerer farten til fiendeflyet så det er like utfordrande med begge.
+const PLANES = {
+  gladiator: { name: 'Gloster Gladiator', short: 'Gladiator', make: makePlane, mass: 2450, wing: 30, cd0: .022, kInd: .07, pMax: 500000, tStatic: 7200, aStall: .27, cl0: .25,
+    wheel: [0, -1.63, -2.2], tailDown: .155, roll: 1.7, pitch: 1.05, gunRate: 18, nose: [0, -.2, -4.5], tip: [4.9, -.5, -1.4], cockpit: [0, 1.02, .75], botK: 1,
+    guns: [[-.35, .35, -3], [2.6, -.62, -1.9], [.35, .35, -3], [-2.6, -.62, -1.9]], nGuns: 'fire', vTo: 140, vLand: 150,
+    snd: { base: 32, thr: 58, spd: .12, ratio: 1.505, type: 'square', lp: 700 } },
+  spitfire: { name: 'Supermarine Spitfire', short: 'Spitfire', make: makeSpitfire, mass: 2700, wing: 22.5, cd0: .021, kInd: .055, pMax: 770000, tStatic: 9000, aStall: .27, cl0: .12,
+    wheel: [0, -1.7, -1.9], tailDown: .17, roll: 2.2, pitch: 1.15, gunRate: 30, nose: [0, -.2, -5.1], tip: [5.5, -.55, -1.4], cockpit: [0, .92, -.4], botK: 1.4,
+    guns: [[-1.9, -.6, -1.8], [1.9, -.6, -1.8], [-2.3, -.6, -1.7], [2.3, -.6, -1.7], [-2.7, -.6, -1.6], [2.7, -.6, -1.6], [-3.1, -.6, -1.5], [3.1, -.6, -1.5]], nGuns: 'åtte', vTo: 170, vLand: 170,
+    snd: { base: 26, thr: 46, spd: .1, ratio: 2.003, type: 'triangle', lp: 950 } }};
+let PLANE = PLANES.gladiator, plane = null;
+const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
+function setPlane(id) {
+  PLANE = PLANES[id] || PLANES.gladiator; const p = PLANE;
+  ({ mass: MASS, wing: WING, cd0: CD0, kInd: K_IND, pMax: P_MAX, tStatic: T_STATIC, aStall: A_STALL, cl0: CL0, tailDown: TAIL_DOWN, roll: ROLL_R, pitch: PITCH_R, gunRate: GUN_RATE } = p);
+  WHEEL = v3(p.wheel); NOSE = v3(p.nose); TIPS = [v3([-p.tip[0], p.tip[1], p.tip[2]]), v3(p.tip)]; COCKPIT = v3(p.cockpit);
+  if (plane) { scene.remove(plane); plane.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  plane = p.make(); scene.add(plane);
+  if (typeof GUNS !== 'undefined') GUNS = p.guns.map(v3);
+  try { localStorage.setItem('flysim_fly', id); } catch (e) { }
+}
+{ let id = 'gladiator'; try { id = localStorage.getItem('flysim_fly') || id; } catch (e) { } setPlane(PLANES[id] ? id : 'gladiator'); }
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(4.5, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .28, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
 /* ---------- Våpen: fire Browning-maskingevær ---------- */
-const GUNS = [new THREE.Vector3(-.35, .35, -3), new THREE.Vector3(2.6, -.62, -1.9), new THREE.Vector3(.35, .35, -3), new THREE.Vector3(-2.6, -.62, -1.9)];
+var GUNS = PLANE.guns.map(v3);                     // byter med flytypen (setPlane)
 const bulletGeo = new THREE.BoxGeometry(.14, .14, 7), bulletMat = new THREE.MeshBasicMaterial({ color: '#ffd36a' });
 const bullets = [], puffs = [], FWD = new THREE.Vector3(0, 0, 1), tmpB = new THREE.Vector3();
 for (let i = 0; i < 120; i++) { const m = new THREE.Mesh(bulletGeo, bulletMat); m.visible = false; scene.add(m); bullets.push({ m, v: new THREE.Vector3(), life: 0 }); }
@@ -580,7 +644,7 @@ function puff(p, color, size = 1) { const o = puffs[pI++ % puffs.length]; o.size
 function updateGuns(dt, Zdir) {
   fireT -= dt;
   if (inp.fire && fireT <= 0) {
-    fireT = 1 / 18;
+    fireT = 1 / GUN_RATE;
     const b = bullets[bI++ % bullets.length], g = GUNS[gunI++ % GUNS.length];
     b.m.position.copy(g).applyQuaternion(S.quat).add(S.pos).addScaledVector(Zdir, 4);
     b.v.copy(S.vel).addScaledVector(Zdir, 745); b.life = 2.2; b.m.visible = true;
@@ -831,7 +895,7 @@ function spawnBot() {
   const xMax = WORLD.x0 + (NX - 1) * CELL - BOT_IN, zMax = WORLD.z0 + (NZ - 1) * CELL - BOT_IN;
   const x = THREE.MathUtils.clamp(S.pos.x + Math.sin(a) * r, WORLD.x0 + BOT_IN, xMax), z = THREE.MathUtils.clamp(S.pos.z - Math.cos(a) * r, WORLD.z0 + BOT_IN, zMax);
   bot.pos.set(x, Math.max(S.pos.y + 150 + Math.random() * 250, Math.max(groundAt(x, z), 0) + 300), z);
-  bot.d.set(S.pos.x - x, 0, S.pos.z - z).normalize(); bot.v = L.v; bot.hp = L.hp;
+  bot.d.set(S.pos.x - x, 0, S.pos.z - z).normalize(); bot.v = L.v * PLANE.botK; bot.hp = L.hp;
   Object.assign(bot, { alive: true, down: false, mode: 'attack', modeT: 0, hdg: Math.atan2(bot.d.x, -bot.d.z), bank: 0, burst: 0, fireT: 2 });
   enemy.visible = true; enemy.position.copy(bot.pos);
   showMsg('Fiendefly i lufta!<br><small style="font-size:.6em">Sjå etter det raude merket</small>', 3000);
@@ -928,9 +992,9 @@ function updateBot(dt) {
   if (bot.pos.y < Math.max(groundAt(bot.pos.x, bot.pos.z), 0) + 60) bW.set(bot.d.x, 1.2, bot.d.z).normalize();
   if (bW.y < -.5) { bW.y = -.5; bW.normalize(); }
   // Sving mot ønskt retning med avgrensa rate
-  const ang = bot.d.angleTo(bW), mx = L.turn * dt * (avoid ? 1.7 : 1);
+  const ang = bot.d.angleTo(bW), mx = L.turn * (1 + (PLANE.botK - 1) * .6) * dt * (avoid ? 1.7 : 1);
   if (ang > 1e-5) bot.d.lerp(bW, Math.min(1, mx / ang)).normalize();
-  const vT = L.v * (hunt && bot.mode === 'attack' && dist > 700 ? 1.2 : 1) - 25 * bot.d.y;
+  const vT = L.v * PLANE.botK * (hunt && bot.mode === 'attack' && dist > 700 ? 1.2 : 1) - 25 * bot.d.y;
   bot.v += (vT - bot.v) * Math.min(1, dt * .5);
   bot.pos.addScaledVector(bot.d, bot.v * dt);
   // Krengning ut frå svingen, og orientering (nasa er −Z)
@@ -1069,7 +1133,7 @@ function step(dt) {
   const vf = v.dot(Z), vu = v.dot(Y), vr = v.dot(X);
   const alpha = spd > 3 ? Math.atan2(-vu, Math.max(vf, .5)) : 0, beta = spd > 3 ? Math.atan2(vr, Math.max(vf, .5)) : 0;
   let cl; const aa = Math.abs(alpha);
-  if (aa < A_STALL) cl = .25 + 5 * alpha;
+  if (aa < A_STALL) cl = CL0 + 5 * alpha;
   else cl = Math.sign(alpha) * Math.max(.55, 1.6 - (aa - A_STALL) * 4.5);
   S.stalled = !S.onGround && aa > A_STALL && spd > 5;
   const q = .5 * rho * spd * spd;
@@ -1085,9 +1149,9 @@ function step(dt) {
   // Roter: kontrollrate + stabilitet
   const eff = Math.min(1.2, q / (.5 * 1.225 * 55 * 55));
   const tw = new THREE.Vector3(
-    inp.pitch * 1.05 * eff - alpha * 2.6 * eff,
+    inp.pitch * PITCH_R * eff - alpha * 2.6 * eff,
     -inp.yaw * .5 * eff - beta * 2.2 * eff,
-    -inp.roll * 1.7 * Math.min(1, eff));
+    -inp.roll * ROLL_R * Math.min(1, eff));
   if (!S.onGround && spd > 15) {                                                 // hjelp: dempar pendling og rettar opp vengene ved slepp
     const gamma = Math.asin(THREE.MathUtils.clamp(v.y / spd, -1, 1));
     tw.x += -gamma * .7 * eff * (1 - Math.abs(inp.pitch));
@@ -1120,9 +1184,9 @@ function step(dt) {
 
   // Kontakt
   const wp = WHEEL.clone().applyQuaternion(S.quat).add(S.pos), gH = groundAt(wp.x, wp.z), gy = Math.max(gH, 0);
-  const nose = tmp.set(0, -.2, -4.5).applyQuaternion(S.quat).add(S.pos);
+  const nose = tmp.copy(NOSE).applyQuaternion(S.quat).add(S.pos);
   if (!S.onGround && nose.y < Math.max(groundAt(nose.x, nose.z), 0)) return crash('Nasa traff bakken. Hald nasa litt over horisonten når du nærmar deg bakken.');
-  for (const sx of [-4.9, 4.9]) { const tip = new THREE.Vector3(sx, -.5, -1.4).applyQuaternion(S.quat).add(S.pos); if (tip.y < Math.max(groundAt(tip.x, tip.z), 0) - .05) return crash('Vengen tok i bakken. Hald vengene vatrette før du landar.'); }
+  for (const t of TIPS) { const tip = t.clone().applyQuaternion(S.quat).add(S.pos); if (tip.y < Math.max(groundAt(tip.x, tip.z), 0) - .05) return crash('Vengen tok i bakken. Hald vengene vatrette før du landar.'); }
   if (wp.y <= gy) {
     if (!S.onGround) {
       const vs = v.y, bank = Math.abs(Math.asin(THREE.MathUtils.clamp(X.y, -1, 1))) * 57.3;
@@ -1291,8 +1355,9 @@ function initSound() {
   } catch (e) { ac = null; }
 }
 function sound(thr, spd) {
-  if (!ac) return; const t = ac.currentTime, f = 32 + thr * 58 + spd * .12;
-  osc1.frequency.setTargetAtTime(f, t, .1); osc2.frequency.setTargetAtTime(f * 1.505, t, .1);
+  if (!ac) return; const t = ac.currentTime, sn = PLANE.snd, f = sn.base + thr * sn.thr + spd * sn.spd;
+  if (osc2.type !== sn.type) { osc2.type = sn.type; lp.frequency.value = sn.lp; }
+  osc1.frequency.setTargetAtTime(f, t, .1); osc2.frequency.setTargetAtTime(f * sn.ratio, t, .1);
   gain.gain.setTargetAtTime(soundOn && S.engineOn && state === 'fly' && !paused ? .035 + thr * .07 : 0, t, .1);
 }
 function gunSound(vol = .09) {
@@ -1363,7 +1428,7 @@ function updateCamera(dt) {
     camUp.lerp(down ? UP : Y, 1 - Math.exp(-dt * 3)); camera.up.copy(camUp);
     camera.lookAt(down ? look.copy(wreck.p) : look.copy(S.pos).addScaledVector(Z, 25)); camera.fov = 62;
   } else if (camMode === 1) {
-    camera.position.copy(tmp.set(0, 1.02, .75).applyQuaternion(S.quat).add(S.pos));
+    camera.position.copy(tmp.copy(COCKPIT).applyQuaternion(S.quat).add(S.pos));
     camera.quaternion.copy(S.quat); camera.fov = 75;
   } else {
     const r = BASE.r; camera.position.set(r.x + r.nx * (r.w / 2 + 70) * BASE.apron + r.dx * 250, r.elev + 18, r.z + r.nz * (r.w / 2 + 70) * BASE.apron + r.dz * 250); camera.up.set(0, 1, 0); camera.lookAt(S.pos);
@@ -1421,6 +1486,16 @@ function setBase(a) {
   for (const b of document.querySelectorAll('.maps button')) b.classList.toggle('on', b.dataset.ap === a.id);
   if (navTarget === a) navTarget = AIRPORTS[(AIRPORTS.indexOf(a) + 1) % AIRPORTS.length];
 }
+function drawPlane() {
+  const p = PLANE;
+  for (const b of document.querySelectorAll('.maps.fly button')) b.classList.toggle('on', PLANES[b.dataset.fly] === p);
+  $('kGuns').textContent = `Skyt med dei ${p.nGuns} maskingeværa (hald inne)`;
+  $('mTips').textContent = `Tips (${p.short}): full gass, vent til om lag ${p.vTo} km/t, trekk lett i stikka. Ved landing: under ${p.vLand} km/t inn mot banen, liten søkk, og kom ned mjukt.`;
+}
+for (const b of document.querySelectorAll('.maps.fly button')) b.addEventListener('click', () => {
+  if (PLANES[b.dataset.fly] === PLANE) return;
+  setPlane(b.dataset.fly); reset(); camera.position.copy(camPos); drawPlane(); if (state !== 'menu') state = 'fly';
+});
 function cycleNav() { navTarget = AIRPORTS[(AIRPORTS.indexOf(navTarget) + 1) % AIRPORTS.length]; hudT = 0; }
 $('navLine').addEventListener('click', cycleNav);
 addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat) cycleNav(); });
@@ -1510,7 +1585,7 @@ function updateLabels(dt) {
 }
 
 /* ---------- Hovudløkke ---------- */
-setBase(BASE); reset(); drawBot(); resize(); camera.position.copy(camPos); updateTiles(0, true);
+setBase(BASE); reset(); drawBot(); drawPlane(); resize(); camera.position.copy(camPos); updateTiles(0, true);
 $('bGo').disabled = false; $('bGo').textContent = 'Start motoren';
 let last = performance.now(), acc = 0; const DT = 1 / 120;
 function frame(now) {
@@ -1537,6 +1612,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 window.__sim = { S, inp, keys, get state() { return state; }, setPaused(v) { paused = v; }, run(n) { for (let i = 0; i < n && state === 'fly'; i++) step(DT); }, reset() { reset(); state = 'fly'; }, get score() { return score; }, tally, balloons, tow, sleeve, tug, bullets, get done() { return done; }, AIRPORTS, RUNWAYS, get base() { return BASE; }, setBase(id) { setBase(AIRPORTS.find(a => a.id === id)); reset(); camera.position.copy(camPos); updateTiles(0, true); }, groundAt, runwayAt, visited, tiles, renderer,
+  get plane() { return PLANE; }, PLANES, setPlane(id) { setPlane(id); reset(); drawPlane(); state = 'fly'; },
   tilt, bot, enemy, ebullets, setBotLvl, spawnBot, runBot(n, dt = 1 / 60) { for (let i = 0; i < n; i++) updateBot(dt); } };
 }
 </script>

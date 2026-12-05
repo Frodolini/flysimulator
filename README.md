@@ -1,6 +1,6 @@
 # Flysimulator · Vestlandet
 
-Ein flysimulator i nettlesaren. Du flyg ein Gloster Gladiator langs kysten frå Bergen til Sandnes i ekte storleik. Terrenget er laga frå Kartverket sine høgdedata, og det er fire flyplassar:
+Ein flysimulator i nettlesaren. Du flyg ein Gloster Gladiator eller ein Supermarine Spitfire langs kysten frå Bergen til Sandnes i ekte storleik. Terrenget er laga frå Kartverket sine høgdedata, og det er fire flyplassar:
 
 - **Stord lufthamn Sørstokken** (14/32)
 - **Bergen lufthamn Flesland** (17/35)
@@ -48,6 +48,15 @@ Spelkontroll og berøringsskjerm fungerer òg.
 Ta av, treff bombeblinken ved banen, skyt ned ein ballong og slepemålet bak slepeflyet, og land trygt til slutt. Måla ligg alltid ved startflyplassen.
 
 Avgang 100 · landing 50–300 (+100 for presis landing) · heile oppdraget 500 · langtur til ein annan flyplass 300 · bombe 40–250 · ballong 50 · slepemål 150 · fiendefly 400 (200 om det krasjar i terrenget) · krasj −200 · treff på slepeflyet −100. Rekorden blir lagra i nettlesaren.
+
+## Fly
+
+Vel fly i menyen:
+
+- **Gloster Gladiator** – biplan, snill og sein (om lag 400 km/t), fire maskingevær, lettar ved om lag 145 km/t.
+- **Supermarine Spitfire** – rask og kvikk (om lag 520 km/t), åtte maskingevær, lettar ved om lag 170 km/t og treng meir fart inn mot landing.
+
+Fiendeflyet blir raskare når du flyg Spitfire, så det er like utfordrande.
 
 ## Fiendefly
 

@@ -4,7 +4,7 @@ Denne fila gjeld for alle KI-verktøy som arbeider i repoet (Claude Code, Antigr
 
 ## Prosjektet
 
-Flysimulator i nettlesaren: ein Gloster Gladiator (biplan frå 1940) med avgang, landing, skyting, øvingsbomber, eit fiendefly (bot), poeng og oppdragsliste. Eitt kart i ekte storleik over Vestlandet frå Bergen til Sandnes (terreng frå Kartverket), med fire flyplassar: Sørstokken (Stord), Flesland (Bergen), Karmøy (Haugesund) og Sola (Stavanger). Flytida mellom dei skal vere realistisk. Eigar: Frode (GitHub: Frodolini), IT-lærar ved Stord vgs.
+Flysimulator i nettlesaren: Gloster Gladiator (biplan frå 1940) eller Supermarine Spitfire, med avgang, landing, skyting, øvingsbomber, eit fiendefly (bot), poeng og oppdragsliste. Eitt kart i ekte storleik over Vestlandet frå Bergen til Sandnes (terreng frå Kartverket), med fire flyplassar: Sørstokken (Stord), Flesland (Bergen), Karmøy (Haugesund) og Sola (Stavanger). Flytida mellom dei skal vere realistisk. Eigar: Frode (GitHub: Frodolini), IT-lærar ved Stord vgs.
 
 Neste store steg er fleirspelar på LAN med Node.js og WebSocket (sjå «Vegen vidare»).
 
@@ -66,6 +66,13 @@ Konstantar → Verda → Terreng → Scene → Flyet → Våpen → Øvingsbombe
 - Halehjulsfly: står med om lag 9° nase opp (`TAIL_DOWN`).
 - Krasjreglar: for hardt nedslag (< −6 m/s), krengning > 20°, nase eller vengtipp i bakken, sjø, bratt terreng.
 
+### Flytypar (`PLANES`)
+
+- `PLANES.gladiator` og `PLANES.spitfire`: modell (`make`), masse, vengeflate, `cd0`, `kInd`, `pMax`, `tStatic`, `aStall`, `cl0` (løft ved 0°), hjul, `tailDown`, rull- og stamprate, våpen og skuddtakt, nase- og vengetipp-punkt for krasj, cockpitkamera, motorlyd (`snd`), `botK` (fart på fiendeflyet) og fart for tips i menyen.
+- `setPlane(id)` set dei globale flydata (`MASS`, `WING`, `CD0` …), byter modell og våpen og lagrar valet i `localStorage` (`flysim_fly`). Etterpå må `reset()` køyrast.
+- Rettleiande (full gass, vassrett i 1500 m): Gladiator om lag 400 km/t, Spitfire om lag 520 km/t. Avgang: Gladiator lettar om lag 148 km/t etter 340 m, Spitfire om lag 174 km/t etter 405 m.
+- Nytt fly: legg til ein modell (nasa mot −Z, hjula slik at `wheel` og `tailDown` stemmer med halehjulet) og ei oppføring i `PLANES`, og ein knapp i `.maps.fly`.
+
 ### Fiendefly (bot)
 
 - Eitt fiendefly, styrt av `updateBot(dt)` i hovudløkka (ikkje i `step`). Kinematisk: posisjon, retning `bot.d`, fart `bot.v`, avgrensa svingrate. Ingen full fysikk.
@@ -91,11 +98,11 @@ Konstantar → Verda → Terreng → Scene → Flyet → Våpen → Øvingsbombe
 
 ### localStorage-nøklar
 
-`flysim_start` (startflyplass), `flysim_fiende` (nivå for fiendeflyet, 0–3, standard 1), `fornebu1940_rekord` og `fornebu1940_names` (eldre namn som er behaldne, så rekorden ikkje forsvinn). Bruk alltid `try/catch`.
+`flysim_start` (startflyplass), `flysim_fly` (flytype), `flysim_fiende` (nivå for fiendeflyet, 0–3, standard 1), `fornebu1940_rekord` og `fornebu1940_names` (eldre namn som er behaldne, så rekorden ikkje forsvinn). Bruk alltid `try/catch`.
 
 ### Testkrok
 
-`window.__sim` gir tilgang til `tilt`, `S`, `inp`, `run(n)` (køyrer n fysikksteg), `setPaused()`, `reset()`, `setBase(id)`, `base`, `AIRPORTS`, `RUNWAYS`, `groundAt`, `runwayAt`, `visited`, `tiles`, `renderer`, `score`, `tally`, `done`, skytemåla og fiendeflyet (`bot`, `enemy`, `ebullets`, `setBotLvl(n)`, `spawnBot()`, `runBot(n, dt)` som køyrer n steg av boten). **Ikkje fjern han.** Han blir brukt til automatiske testar.
+`window.__sim` gir tilgang til `plane`, `PLANES`, `setPlane(id)`, `tilt`, `S`, `inp`, `run(n)` (køyrer n fysikksteg), `setPaused()`, `reset()`, `setBase(id)`, `base`, `AIRPORTS`, `RUNWAYS`, `groundAt`, `runwayAt`, `visited`, `tiles`, `renderer`, `score`, `tally`, `done`, skytemåla og fiendeflyet (`bot`, `enemy`, `ebullets`, `setBotLvl(n)`, `spawnBot()`, `runBot(n, dt)` som køyrer n steg av boten). **Ikkje fjern han.** Han blir brukt til automatiske testar.
 
 ## Køyring og testing
 
